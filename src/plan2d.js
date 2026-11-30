@@ -32,7 +32,7 @@ export function simboloItem(it) {
       const ds = Math.min(0.95, d), cw = Math.min(0.8, w * 0.38);
       return `<path d="M${-hw} ${-hd} H${hw} V${hd} H${hw - cw} V${-hd + ds} H${-hw} Z" class="mv-body" />` + R(-hw + 0.16, -hd, w - 0.32, 0.2, 'mv-line') + Ln(hw - cw, -hd + 0.2, hw - cw, -hd + ds);
     }
-    case 'cama': {
+    case 'cama': case 'camaBau': {
       const cab = 0.06, np = w > 1.1 ? 2 : 1, pw = Math.min(0.6, (w - 0.14) / np);
       let s = R(-hw, -hd, w, d, 'mv-body', 0.02) + R(-hw, -hd, w, cab, 'mv-dark');
       for (let i = 0; i < np; i++) s += R((np === 1 ? -pw / 2 : (i ? 0.03 : -pw - 0.03)), -hd + cab + 0.06, pw, 0.34, 'mv-light', 0.05);
@@ -51,7 +51,7 @@ export function simboloItem(it) {
     case 'gaveteiro': case 'rack': return R(-hw, -hd, w, d) + Ln(-hw + 0.03, hd - 0.05, hw - 0.03, hd - 0.05);
     case 'aereo': return R(-hw, -hd, w, d, 'mv-body tracejado');
     case 'estante': { let s = R(-hw, -hd, w, d); s += Ln(-hw, 0, hw, 0, 'mv-line fina'); return s; }
-    case 'mesa': case 'mesaCentro': return R(-hw, -hd, w, d, 'mv-body', 0.02);
+    case 'mesa': case 'mesaCentro': case 'mesaEsc': return R(-hw, -hd, w, d, 'mv-body', 0.02);
     case 'mesaRedonda': return `<ellipse rx="${hw}" ry="${hd}" class="mv-body" />`;
     case 'jantar': {
       const td = Math.max(0.6, d - 0.6), nl = w >= 0.9 ? 2 : 1;

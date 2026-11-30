@@ -2,7 +2,7 @@
 import { TIPOLOGIAS, tipologiaPorId } from '../data/tipologias.js';
 import { preparePlan } from '../geom.js';
 import {
-  listarProjetos, abrirProjeto, criarProjeto, excluirProjeto, importarJSON, itensSugeridos, lerProjeto,
+  listarProjetos, abrirProjeto, criarProjeto, excluirProjeto, importarJSON, itensSugeridos, lerProjeto, layoutsDe,
   exportarPorId, duplicarProjeto, renomearPorId,
 } from '../store.js';
 import { plantaSVG } from './planta-svg.js';
@@ -48,6 +48,7 @@ export function renderHome() {
         <button class="btn btn-pri" data-novo="${t.id}" data-sug="1">Começar com móveis sugeridos</button>
         <button class="btn" data-novo="${t.id}" data-sug="0">Apartamento vazio</button>
       </div>
+      ${layoutsDe(t.id).length ? `<div class="presets-lista"><span class="rot">Presets prontos, já mobiliados e decorados</span>${layoutsDe(t.id).map((l) => `<button class="preset-btn" data-novo="${t.id}" data-layout="${l.id}" title="${esc(l.desc)}"><b>${esc(l.nome)}</b><small>${esc(l.resumo || '')}</small></button>`).join('')}</div>` : ''}
     </article>`;
   }).join('');
 
@@ -70,7 +71,7 @@ export function iniciarHome({ abrirEditor }) {
   $('#home').addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
     const card = b.closest('.proj-card'); const id = card?.dataset.id;
-    if (b.dataset.novo) { tocar('boasvindas'); criarProjeto(b.dataset.novo, { sugestao: b.dataset.sug === '1' }); abrirEditor(true); return; }
+    if (b.dataset.novo) { tocar('boasvindas'); criarProjeto(b.dataset.novo, { sugestao: b.dataset.sug === '1', layout: b.dataset.layout }); abrirEditor(true); return; }
     if (b.dataset.abrir) { if (abrirProjeto(b.dataset.abrir)) { tocar('boasvindas'); abrirEditor(false); } else toast('Não foi possível abrir este projeto.'); return; }
     if (!id) return;
     const p = listarProjetos().find((x) => x.id === id);
