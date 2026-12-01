@@ -82,7 +82,7 @@ const qbEscritorio = {
   ],
 };
 
-export const MOD_QUARTOS = [
+const MOD_QB = [
   qbCasalCloset, qbSemRoupeiro, qbEscritorio,
   variante(qbCasalCloset, {
     id: 'ponta-qb-casal-terracota', nome: 'Suíte terracota com cama box',
@@ -108,3 +108,116 @@ export const MOD_QUARTOS = [
     acab: { piso: { qb: 'lam-claro' }, parede: { qb: T('#c9d3c3') }, destaque: { 'qb:2': T('#8c9a6b') }, luz: { qb: { temp: 'neutra' } } },
   }),
 ];
+
+// ---------------------------------------------------------------- Meio, quarto 2 (q2): em L
+// Parte de cima x 9,15–11,55 · y 0,20–2,35; faixa de baixo x 7,90–11,55 · y 2,35–3,25. A janela fica na parede de cima
+// (x 9,75–10,95) e a porta na ponta esquerda da faixa (a folha varre x 7,90–8,60, y 2,45–3,15).
+const q2 = { x0: 9.15, x1: 11.55, y0: 0.20, y1: 3.25 };
+const cortinaQ2 = (cor, w = 1.30) => N('cortina', q2.y0, 10.35, { w, cor });
+
+const q2Closet = {
+  id: 'meio-q2-casal-closet', zona: 'q2', tips: ['meio'], nome: 'Suíte com closet e arara',
+  resumo: 'Cama baú de casal, closet de 1,80 m e arara para a roupa do dia, criados suspensos e quadro',
+  acab: {
+    piso: { q2: 'lam-claro' }, parede: { q2: T('#ece6dc') }, destaque: { 'q2:0': T('#dbb5b0') },
+    rodape: { q2: 'branco10' }, luz: { q2: { temp: 'quente' } },
+  },
+  itens: [
+    N('camabaucasal', q2.y0, 10.35),
+    N('criadosusp', q2.y0, 9.40, { cor: '#c9a77c' }),
+    N('criadosusp', q2.y0, 11.30, { cor: '#c9a77c' }),
+    N('arandela', q2.y0, 9.40, { elev: 1.10 }),
+    N('arandela', q2.y0, 11.30, { elev: 1.10 }),
+    S('closet3', q2.y1, 10.50, { cor: '#f1efea' }),
+    S('arara', q2.y1, 9.10, { cor: '#c9a77c' }),
+    cortinaQ2('#e8e3da'),
+    L('arsplit', q2.x1, 1.20),
+    O('quadro', q2.x0, 1.40, { elev: 1.25, cor: '#d1a54a' }),
+    F('ventteto', 10.35, 1.19, { cor: '#f1efea' }),
+    F('tapete', 10.35, 1.55, { w: 2.00, d: 1.30, cor: '#dbb5b0' }),
+  ],
+};
+
+const q2Hospedes = {
+  id: 'meio-q2-hospedes-duplo', zona: 'q2', tips: ['meio'], nome: 'Quarto para duas pessoas, com camas separadas',
+  resumo: 'Duas camas de solteiro com criado no meio, guarda-roupa de correr de 2 m na parede de baixo e tapete grande',
+  acab: {
+    piso: { q2: 'lam-claro' }, parede: { q2: T('#eef0ea') }, destaque: { 'q2:0': T('#cfdbe2') },
+    rodape: { q2: 'branco10' }, luz: { q2: { temp: 'neutra' } },
+  },
+  itens: [
+    N('camasolteiro', q2.y0, 9.60, { cor: '#e8e3da' }),
+    N('camasolteiro', q2.y0, 11.00, { cor: '#e8e3da' }),
+    N('criadosusp', q2.y0, 10.30, { cor: '#c9a77c' }),
+    S('grcorrer', q2.y1, 10.55, { cor: '#f1efea' }),
+    cortinaQ2('#cfdbe2', 1.60),
+    L('arsplit', q2.x1, 1.80),
+    F('ventteto', 10.35, 1.19, { cor: '#f1efea' }),
+    F('tapete', 10.35, 1.60, { w: 2.20, d: 1.20, cor: '#cfdbe2' }),
+  ],
+};
+
+const q2Escritorio = {
+  id: 'meio-q2-suite-trabalho', zona: 'q2', tips: ['meio'], nome: 'Suíte com mesa de trabalho',
+  resumo: 'Cama baú de casal, aéreo sobre a cabeceira, mesa de 1,30 m na parede de baixo com monitor e notebook',
+  acab: {
+    piso: { q2: 'lam-nogueira' }, parede: { q2: T('#e9e1d3') }, destaque: { 'q2:0': T('#5b6b4f') },
+    rodape: { q2: 'branco10' }, luz: { q2: { temp: 'neutra' } },
+  },
+  itens: [
+    N('camabaucasal', q2.y0, 10.35),
+    N('aereocama', q2.y0, 10.35, { elev: 1.85, w: 1.40, cor: '#f1efea' }),
+    N('criadosusp', q2.y0, 9.40, { cor: '#6e4a31' }),
+    N('criadosusp', q2.y0, 11.30, { cor: '#6e4a31' }),
+    N('arandela', q2.y0, 9.40, { elev: 1.10 }),
+    N('arandela', q2.y0, 11.30, { elev: 1.10 }),
+    S('ofmesa130', q2.y1, 10.30, { cor: '#c9a77c' }),
+    F('ofcadeirasec', 10.30, 2.60, { rot: 180, cor: '#3f5f6b' }),
+    F('monitor24', 10.30, 3.00, { rot: 180, elev: 0.75 }),
+    F('oftecladotkl', 10.30, 2.82, { rot: 180, elev: 0.75 }),
+    S('ofestante80', q2.y1, 11.15, { cor: '#c9a77c' }),
+    cortinaQ2('#c9bfae'),
+    L('arsplit', q2.x1, 1.20),
+    F('ventteto', 10.35, 1.19, { cor: '#c9a77c' }),
+    F('tapete', 10.35, 1.50, { w: 2.00, d: 1.30, cor: '#7d8461' }),
+  ],
+};
+
+const q2Bebe = {
+  id: 'meio-q2-casal-bebe', zona: 'q2', tips: ['meio'], nome: 'Casal com bebê',
+  resumo: 'Cama de casal, berço ao lado e guarda-roupa de correr de 1,60 m',
+  acab: {
+    piso: { q2: 'lam-claro' }, parede: { q2: T('#f1efeb') }, destaque: { 'q2:0': T('#cfdbe2') },
+    rodape: { q2: 'branco10' }, luz: { q2: { temp: 'quente' } },
+  },
+  itens: [
+    N('camabaucasal', q2.y0, 10.00),
+    N('berco', q2.y0, 11.18, { cor: '#f1efea' }),
+    S('grcorrer', q2.y1, 10.70, { w: 1.60, cor: '#f1efea' }),
+    cortinaQ2('#e8e3da', 1.20),
+    L('arsplit', q2.x1, 2.00),
+    F('ventteto', 10.35, 1.19, { cor: '#f1efea' }),
+    F('tapete', 10.35, 1.60, { w: 2.00, d: 1.20, cor: '#cfdbe2' }),
+  ],
+};
+
+const MOD_Q2 = [
+  q2Closet, q2Hospedes, q2Escritorio, q2Bebe,
+  variante(q2Closet, {
+    id: 'meio-q2-casal-verde', nome: 'Suíte verde com cama box',
+    resumo: 'Cama box de casal, paredes verde sálvia, criados de nogueira, closet branco e arara',
+    troca: { camabaucasal: 'camaboxcasal' },
+    props: { camaboxcasal: { cor: '#e8e3da', cor2: '#7d8461' }, criadosusp: { cor: '#6e4a31' } },
+    acab: { parede: { q2: T('#c9d3c3') }, destaque: { 'q2:0': T('#8c9a6b') }, piso: { q2: 'lam-nogueira' } },
+  }),
+  variante(q2Hospedes, {
+    id: 'meio-q2-criancas-bicama', nome: 'Quarto de criança com bicama',
+    resumo: 'Duas bicamas (a cama de baixo abre para visita), guarda-roupa de correr e tapete grande, num quarto de cores quentes',
+    troca: { camasolteiro: 'bicama' },
+    ajuste: (id, p) => (id === 'camasolteiro' ? { ...p, x: p.x < 10 ? 9.70 : 11.00, y: 1.17 } : p),
+    sem: ['criadosusp'],
+    acab: { parede: { q2: T('#e9d9a8') }, destaque: { 'q2:0': T('#d6a93f') }, piso: { q2: 'lam-claro' } },
+  }),
+];
+
+export const MOD_QUARTOS = [...MOD_QB, ...MOD_Q2.filter((m) => !['meio-q2-suite-trabalho', 'meio-q2-casal-bebe'].includes(m.id))];

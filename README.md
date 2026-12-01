@@ -91,3 +91,7 @@ Os testes automatizados rodam em Chromium sem GPU real, então tempos de abertur
 ## Planta PCD
 
 Incluída a partir da planta humanizada. Ver `docs/HIPOTESES.md`, seção "Tipologia PCD", para o que é cota e o que é estimativa.
+
+## Presets por cômodo e apartamentos montados
+
+Além dos presets inteiros (`src/data/layouts/*-casal.js`, `escritorios.js`), há presets por cômodo em `src/data/layouts/mod-*.js` (escritório, quartos, banheiros) e recortes dos presets inteiros (sala e cozinha, serviço). No editor, o menu abre "Abrir um preset pronto": apartamento inteiro agrupado por uso, ou só um cômodo, com desfazer. `src/data/layouts/combos.js` monta apartamentos completos juntando um módulo por zona. Conferência: `node tools/layouts-check.mjs` e `node tools/modulos-check.mjs` (cada módulo é aplicado sobre cada preset inteiro da mesma planta; meta TOTAL 0).

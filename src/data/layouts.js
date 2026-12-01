@@ -65,6 +65,7 @@ const NOMES_RECORTES = {
   'ponta-estudio-criativo/social': ['Sala com sofá de 3 lugares e jantar para 2', 'Sofá de 3 lugares, TV 43", cozinha com indução e mesa de 2 lugares'],
   'ponta-estudio-criativo/serv': ['Serviço com cama do gato ou cachorro', 'Máquina, varal, vassoureiro, cama e comedouro do pet'],
   'pcd-casal-escritorio/social': ['Sala e cozinha com circulação ampla', 'Sofá de 2 lugares, cozinha em L e jantar com banco baú, com folga para cadeira de rodas'],
+  'pcd-casal-escritorio/serv': ['Serviço com varal e cantinho do cachorro', 'Máquina, vassoureiro e itens do cachorro'],
   'pcd-casal-escritorio/qa': ['Escritório duplo com estante grande', 'Duas mesas de 1,40 m, estante de nichos e portas e cama do cachorro'],
   'pcd-casal-escritorio/qb': ['Quarto de casal com passagem livre', 'Cama baú de casal, guarda-roupa de correr e espelho, com 90 cm de passagem'],
 };

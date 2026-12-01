@@ -5,6 +5,7 @@ import {
   listarProjetos, abrirProjeto, criarProjeto, excluirProjeto, importarJSON, itensSugeridos, lerProjeto, layoutsDe,
   exportarPorId, duplicarProjeto, renomearPorId,
 } from '../store.js';
+import { GRUPOS } from '../data/layouts.js';
 import { plantaSVG } from './planta-svg.js';
 import { $, esc, cm, fmtM2, toast, confirmar, pedirTexto, baixar, slug } from './util.js';
 import { tocar } from '../audio.js';
@@ -48,7 +49,7 @@ export function renderHome() {
         <button class="btn btn-pri" data-novo="${t.id}" data-sug="1">Começar com móveis sugeridos</button>
         <button class="btn" data-novo="${t.id}" data-sug="0">Apartamento vazio</button>
       </div>
-      ${layoutsDe(t.id).length ? `<div class="presets-lista"><span class="rot">Presets prontos, já mobiliados e decorados</span>${layoutsDe(t.id).map((l) => `<button class="preset-btn" data-novo="${t.id}" data-layout="${l.id}" title="${esc(l.desc)}"><b>${esc(l.nome)}</b><small>${esc(l.resumo || '')}</small></button>`).join('')}</div>` : ''}
+      ${GRUPOS.map((g) => ({ g, l: layoutsDe(t.id).filter((x) => x.grupo === g.id) })).filter((x) => x.l.length).map(({ g, l }) => `<div class="presets-lista"><span class="rot">${esc(g.nome)}</span>${l.map((x) => `<button class="preset-btn" data-novo="${t.id}" data-layout="${x.id}" title="${esc(x.desc)}"><b>${esc(x.nome)}</b><small>${esc(x.resumo || '')}</small></button>`).join('')}</div>`).join('')}
     </article>`;
   }).join('');
 

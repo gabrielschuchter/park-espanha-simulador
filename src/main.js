@@ -12,6 +12,8 @@ import { analisar, circulacao, distancias, portaFrase } from './analysis.js';
 import { createPlan2D } from './plan2d.js';
 import { snapItem, colide, levarParaParede } from './snap.js';
 import { tetoY } from './tetoGeo.js';
+import { GRUPOS, modulosDe, moduloPorId } from './data/layouts.js';
+import { aplicarModulo, nomeDaZona } from './data/layouts/modulos.js';
 import * as Som from './audio.js';
 import { tocar, tocarPasso } from './audio.js';
 import { abrirCoresMarca } from './ui/cores.js';
@@ -1071,13 +1073,32 @@ function acao(a) {
   if (a === 'sugestao') confirmar('Recomeçar com a sugestão?', 'Os móveis atuais serão substituídos pelo layout sugerido. Você pode desfazer depois.', 'Recomeçar', () => { edit((p) => { p.itens = itensSugeridos(p.tipologia); ajustarItensTeto(p); }); select(null); });
   if (a === 'presets') {
     const tipId = store.projeto.tipologia, ls = layoutsDe(tipId);
+    const zonas = [...new Set(modulosDe(tipId).map((m) => m.zona))];
+    const optZ = zonas.map((z) => `<option value="${z}">${esc(nomeDaZona(plan, z))}</option>`).join('');
+    const grupos = GRUPOS.map((g) => ({ g, l: ls.filter((x) => x.grupo === g.id) })).filter((x) => x.l.length);
     abrirDialogo(`<h2>Presets prontos</h2>
-      <p>Cada preset abre como um projeto novo, com móveis, acabamentos e luzes já montados. O projeto atual continua salvo na tela inicial.</p>
-      <div class="presets-lista">${ls.map((l) => `<button class="preset-btn" data-preset-abrir="${l.id}"><b>${esc(l.nome)}</b><small>${esc(l.desc)}</small></button>`).join('') || '<p class="dica">Ainda não há presets para esta planta.</p>'}</div>
+      <h3>Apartamento inteiro</h3>
+      <p>Abre como um projeto novo, com móveis, acabamentos e luzes já montados. O projeto atual continua salvo na tela inicial.</p>
+      ${grupos.map(({ g, l }) => `<div class="presets-lista"><span class="rot">${esc(g.nome)}</span>${l.map((x) => `<button class="preset-btn" data-preset-abrir="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.resumo || x.desc)}</small></button>`).join('')}</div>`).join('') || '<p class="dica">Ainda não há presets para esta planta.</p>'}
+      <h3>Só um cômodo</h3>
+      <p>Troca os móveis e os acabamentos de um cômodo (ou da sala com a cozinha) e deixa o resto como está. Dá para desfazer.</p>
+      <label>Cômodo <select data-mod-zona>${optZ}</select></label>
+      <div class="presets-lista" data-mod-lista></div>
       <div class="acoes-row"><button class="btn" data-dlg-fechar>Fechar</button></div>`);
-    $('#dlg').querySelectorAll('[data-preset-abrir]').forEach((b) => b.addEventListener('click', () => {
-      salvarAgora(); criarProjeto(tipId, { layout: b.dataset.presetAbrir }); $('#dlg').close(); tocar('boasvindas'); abrirEditor(true);
+    const dlg = $('#dlg');
+    dlg.querySelectorAll('[data-preset-abrir]').forEach((b) => b.addEventListener('click', () => {
+      salvarAgora(); criarProjeto(tipId, { layout: b.dataset.presetAbrir }); dlg.close(); tocar('boasvindas'); abrirEditor(true);
     }));
+    const lista = () => {
+      const z = dlg.querySelector('[data-mod-zona]').value;
+      dlg.querySelector('[data-mod-lista]').innerHTML = modulosDe(tipId, z).map((m) => `<button class="preset-btn" data-mod="${esc(m.id)}"><b>${esc(m.nome)}</b><small>${esc(m.resumo)}</small></button>`).join('');
+      dlg.querySelectorAll('[data-mod]').forEach((b) => b.addEventListener('click', () => {
+        const m = moduloPorId[b.dataset.mod];
+        edit((p) => { aplicarModulo(plan, p, m, { novoItem, alturaTeto: (it) => Math.round((tetoY(plan, p.acab, it.x, it.y) - it.h) * 1000) / 1000 }); ajustarItensTeto(p); }, 'acab');
+        select(null); dlg.close(); tocar('pintar'); toast(`Preset aplicado: ${m.nome}.`);
+      }));
+    };
+    dlg.querySelector('[data-mod-zona]').addEventListener('change', lista); lista();
   }
   if (a === 'limpar') confirmar('Remover todos os móveis?', 'O apartamento ficará vazio. Você pode desfazer depois.', 'Remover', () => { edit((p) => { p.itens = []; }); select(null); tocar('excluir'); });
   if (a === 'original') confirmar('Restaurar os acabamentos originais?', 'Pisos, paredes, rodapés, forros e luzes voltam ao que a construtora entrega. Você pode desfazer depois.', 'Restaurar', () => { edit((p) => { p.acab = ACAB_VAZIO(); ajustarItensTeto(p); }, 'acab'); tocar('pintar'); });
