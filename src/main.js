@@ -18,6 +18,7 @@ import { aplicarModulo, nomeDaZona } from './data/layouts/modulos.js';
 import * as Som from './audio.js';
 import { tocar, tocarPasso } from './audio.js';
 import { abrirCoresMarca } from './ui/cores.js';
+import { acabamentoMoveisHtml, ligarAcabamentoMoveis, recursosDe } from './ui/acab-moveis-ui.js';
 import { $, $$, esc, cm, fmtM2, mobile, toque, toast, abrirDialogo, confirmar, baixar, slug, carregando, frame } from './ui/util.js';
 import { renderHome, iniciarHome } from './ui/home.js';
 import { renderCatalogo, iniciarCatalogo } from './ui/catalogo-ui.js';
@@ -737,6 +738,7 @@ function renderInspItem(it) {
     </div>
     ${usoHtml(it)}
     ${pal ? `<div class="grupo"><h3>Acabamento</h3><div class="cores" id="i-cores">${pal.map(([hex, nome]) => `<button class="cor${hex === it.cor ? ' on' : ''}" style="background:${hex}" data-cor="${hex}" aria-label="${nome}" title="${nome}"></button>`).join('')}</div>${c.paleta === 'madeira' ? `<button type="button" class="btn btn-sm" id="i-maiscores">Cores de tinta de marca…</button>${it.corNome ? `<p class="nota">${esc(it.corNome)}</p>` : ''}` : ''}</div>` : ''}
+    ${acabamentoMoveisHtml(it, c, recursosDe(c, view3d?.recursosDoItem?.(it.uid)))}
     <div class="grupo"><h3>Avisos</h3><ul class="alertas" id="i-alertas"></ul></div>
     <div class="acoes-row">
       <button class="btn btn-sm" id="i-dup">Duplicar</button>
@@ -794,6 +796,10 @@ $('#insp-item').addEventListener('change', (ev) => {
     edit(() => { it.x = Math.round((it.x + px) * 1000) / 1000; it.y = Math.round((it.y + py) * 1000) / 1000; ajustarTeto(it); });
   }
   tocar('encaixe');
+});
+ligarAcabamentoMoveis($('#insp-item'), {
+  sel: () => selected(), mudar: (fn) => edit(fn), catalogo: (it) => catalogoPorId[it.tipo], tocar,
+  redesenhar: (it) => { renderInspItem(it); setTimeout(() => { const el = selected(); if (el && inspUid === el.uid && view3d?.recursosDoItem) renderInspItem(el); }, 250); },
 });
 $('#insp-item').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('input')) ev.target.blur(); });
 $('#insp-item').addEventListener('click', (ev) => {

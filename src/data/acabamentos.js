@@ -1,6 +1,8 @@
 // Catálogo de acabamentos: pisos, revestimentos de parede, rodapés, tipos de forro e temperaturas de luz.
 // `draw` + `args` apontam para src/tex/draw.js; `cobre` é o lado, em metros, que cada textura cobre.
 
+import { PISOS_EXTRA, REVESTIMENTOS_EXTRA, TEXTURAS_PAREDE_EXTRA, RODAPES_EXTRA } from './acabamentos-extra.js';
+
 const P = (id, nome, grupo, draw, args, cobre, extra = {}) => ({ id, nome, grupo, draw, args, cobre, rough: 0.3, ...extra });
 
 export const PISOS = [
@@ -20,6 +22,7 @@ export const PISOS = [
   P('hex-bege', 'Hexagonal bege', 'Padrões', 'hexagonal', { c1: '#dccfb8', c2: '#bfae91' }, 0.7, { cor2d: '#e6dcca', rough: 0.4 }),
   P('hex-verde', 'Hexagonal verde e branco', 'Padrões', 'hexagonal', { c1: '#eeece6', c2: '#7f9a86' }, 0.7, { cor2d: '#d3dcd3', rough: 0.4 }),
   P('xadrez', 'Xadrez preto e branco', 'Padrões', 'xadrez', { n: 2 }, 0.6, { cor2d: '#bdbdbb', rough: 0.25 }),
+  ...PISOS_EXTRA,
 ];
 
 export const TINTAS = [
@@ -37,6 +40,7 @@ export const REVESTIMENTOS = [
   P('azulejo-azul', 'Metrô azul', 'Revestimentos', 'azulejo', { cor: '#5d86a1', cols: 8, rows: 16, brilho: 0.06 }, 1.2, { cor2d: '#5d86a1', rough: 0.2 }),
   P('azulejo-grafite', 'Metrô grafite', 'Revestimentos', 'azulejo', { cor: '#4b5254', cols: 8, rows: 16, brilho: 0.05, junta: 'rgba(30,32,33,0.7)' }, 1.2, { cor2d: '#4b5254', rough: 0.2 }),
   P('pastilha', 'Pastilha de vidro', 'Revestimentos', 'pastilha', {}, 0.6, { cor2d: '#7bb0b0', rough: 0.15 }),
+  ...REVESTIMENTOS_EXTRA,
 ];
 
 export const TEXTURAS_PAREDE = [
@@ -50,6 +54,7 @@ export const TEXTURAS_PAREDE = [
   P('papel-lista-azul', 'Papel listrado azul', 'Papel de parede', 'papelLista', { c1: '#e8edf0', c2: '#bcd0db' }, 1.2, { cor2d: '#d3e0e7', rough: 0.95 }),
   P('papel-geo', 'Papel geométrico', 'Papel de parede', 'papelGeo', {}, 1.2, { cor2d: '#6d8087', rough: 0.95 }),
   P('papel-folha', 'Papel folhagem', 'Papel de parede', 'papelFolha', {}, 1.2, { cor2d: '#9fb394', rough: 0.95 }),
+  ...TEXTURAS_PAREDE_EXTRA,
 ];
 
 export const PAREDES_TEX = [...TEXTURAS_PAREDE, ...REVESTIMENTOS];
@@ -61,6 +66,7 @@ export const RODAPES = [
   { id: 'branco15', nome: 'Branco 15 cm', alt: 0.15, cor: '#f4f2ee' },
   { id: 'madeira10', nome: 'Madeira 10 cm', alt: 0.10, cor: '#8a6240' },
   { id: 'preto7', nome: 'Preto 7 cm', alt: 0.07, cor: '#2b2b2b' },
+  ...RODAPES_EXTRA,
 ];
 
 export const TETOS = [

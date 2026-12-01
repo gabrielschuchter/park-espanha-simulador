@@ -1,5 +1,6 @@
 // Desenhos procedurais (canvas 2D puro, sem Three.js). Usados nas texturas 3D e nas miniaturas
 // dos painéis. Cada função recebe (g, s, args): contexto 2D, lado em pixels, parâmetros.
+import { DESENHOS_EXTRA } from './draw-extra.js';
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -244,6 +245,9 @@ export const DESENHOS = {
     }
   },
 };
+
+// materiais de móveis, papéis de parede e pisos adicionais (src/tex/draw-extra.js)
+Object.assign(DESENHOS, DESENHOS_EXTRA);
 
 // Desenha um desenho do catálogo num canvas de lado `px` (miniaturas)
 export function miniaturaCanvas(def, px = 64) {

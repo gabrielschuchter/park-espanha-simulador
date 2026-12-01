@@ -25,6 +25,7 @@ export function mat(kind, cor = '#ffffff') {
     case 'quadro': m = new THREE.MeshStandardMaterial({ map: texQuadro(cor), roughness: 0.8 }); break;
     default: m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 });
   }
+  m.userData.k = kind;
   matCache.set(key, m);
   return m;
 }

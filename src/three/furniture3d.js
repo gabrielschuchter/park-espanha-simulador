@@ -9,6 +9,7 @@ import { extraCasa } from './casa3d.js';
 import { cozsala3d } from './cozsala3d.js';
 import { escritorio } from './escritorio3d.js';
 import { lar3d } from './lar3d.js';
+import { abrirContexto, fecharContexto, aplicarMateriais } from './acab-moveis.js';
 
 export { mat };
 
@@ -470,7 +471,9 @@ export const MODELOS_3D = new Set(Object.keys(todos));
 export function buildFurniture(it, catalogo) {
   const g = new THREE.Group();
   const c = catalogo || {};
-  (todos[c.modelo] || todos.caixa)(g, it, c);
+  abrirContexto(it);
+  try { (todos[c.modelo] || todos.caixa)(g, it, c); } finally { g.userData.recursos = fecharContexto(); }
+  aplicarMateriais(g, it);
   adicionarPessoas(g, it, c);
   return g;
 }

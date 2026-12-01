@@ -2,12 +2,16 @@
 // banheiro e itens de escala. Origem no centro da projeção no piso; frente em +z; y = altura. Metros.
 import { THREE, mat, add, B, cyl, disco, parte } from './helpers3d.js';
 import { pessoa } from './pessoas3d.js';
+import { puxador, frente, saidaGaveta, interiorGaveta, movimentoTampa, materialDe } from './acab-moveis.js';
+import { tampoPorId, materialPorId } from '../data/materiais.js';
 
 const ANG = 1.78; // abertura de porta (~102°)
 const MAD = (c) => c && c !== '#f1efea' && c !== '#ffffff' && c !== '#f4f4f4';
 
 // ---------------------------------------------------------------- materiais de tampo
 export function matTampo(k) {
+  const tp = tampoPorId[k];
+  if (tp?.mat && materialPorId[tp.mat]) return materialDe(materialPorId[tp.mat]);
   switch (k) {
     case 'preto': return mat('laca', '#2a2a2c');
     case 'branco': return mat('laca', '#f4f2ee');
@@ -114,13 +118,13 @@ export function armario(g, it, c) {
           for (const [bw, bh, bx, by] of [[pw, 0.03, 0, ph / 2 - 0.015], [pw, 0.03, 0, -ph / 2 + 0.015], [0.03, ph, -pw / 2 + 0.015, 0], [0.03, ph, pw / 2 - 0.015, 0]]) B(pv, bw, bh, 0.02, fm, px + bx, by - bh / 2, 0, 0.002);
           const gv = add(pv, new THREE.BoxGeometry(pw - 0.04, ph - 0.04, 0.006), mat('vidro'), px, 0, 0); gv.castShadow = false;
         } else {
-          B(pv, pw, ph, 0.018, fr, px, -ph / 2, 0, 0.004);
+          frente(pv, pw, ph, fr, px, 0, 0, { padrao: 'lisa', so: ['lisa', 'shaker', 'provencal', 'frisada', 'ripada', 'canelada', 'palhinha', 'vidro', 'vidroCanelado', 'espelho'] });
         }
-        if (cfg.puxador !== 'nenhum' && cfg.puxador !== 'cava') {
+        if (!cfg.espelho) {
           const hxp = hingeLeft ? pw - 0.035 : -pw + 0.035;
           const len = Math.min(k === 'torre' || k === 'alto' ? 0.26 : 0.14, ph - 0.08);
           const topo = k === 'aereo' || k === 'suspenso' ? -ph / 2 + len + 0.03 : k === 'torre' || k === 'alto' ? Math.min(0.15, ph / 2 - 0.03) : ph / 2 - 0.03;
-          puxadorV(pv, hxp, topo, 0.017, len, cfg.pegaCor);
+          puxador(pv, { dir: 'v', x: hxp, y: topo, z: 0.009, len, cor: cfg.pegaCor, padrao: cfg.puxador || 'barra', fr: { cx: px, cy: 0, w: pw, h: ph }, borda: hingeLeft ? 'x+' : 'x-' });
         }
         parte(g, pv, { grupo: 'portas', r: [0, hingeLeft ? -ANG : ANG, 0] });
         g.add(pv);
@@ -130,8 +134,8 @@ export function armario(g, it, c) {
       louca(g, -w * 0.2, ya, 0, 3); copo(g, w * 0.2, ya, 0.0);
       for (let i = 0; i < nn; i++) {
         const pv = new THREE.Group(); pv.position.set(-w / 2 + gap + i * (pw + gap) + pw / 2, pyc + ph / 2, zf);
-        B(pv, pw, ph, 0.018, fr, 0, -ph, 0, 0.004);
-        if (cfg.puxador !== 'nenhum') puxadorH(pv, 0, -ph + 0.04, 0.017, Math.min(0.16, pw * 0.5), cfg.pegaCor);
+        frente(pv, pw, ph, fr, 0, -ph / 2, 0, { padrao: 'lisa', so: ['lisa', 'shaker', 'provencal', 'frisada', 'ripada', 'canelada', 'vidro', 'espelho'] });
+        puxador(pv, { dir: 'h', x: 0, y: -ph + 0.04, z: 0.009, len: Math.min(0.16, pw * 0.5), cor: cfg.pegaCor, padrao: cfg.puxador || 'barra', fr: { cx: 0, cy: -ph / 2, w: pw, h: ph }, borda: 'y-' });
         parte(g, pv, { grupo: 'portas', r: [-1.9, 0, 0] });
         g.add(pv);
       }
@@ -140,14 +144,14 @@ export function armario(g, it, c) {
       for (let i = 0; i < nn; i++) {
         const yc = ya + gap + gh * i + gap * i + gh / 2;
         const gv = new THREE.Group(); gv.position.set(0, yc, 0);
-        B(gv, w - 0.006, gh, 0.018, fr, 0, -gh / 2, zf, 0.004);
+        frente(gv, w - 0.006, gh, fr, 0, 0, zf, { padrao: 'lisa', so: ['lisa', 'shaker', 'provencal', 'frisada', 'ripada', 'canelada', 'palhinha', 'espelho'] });
         const bh = Math.max(0.05, gh - 0.05), bw = w - 2 * t - 0.03, prof = d - 0.07, zbox = d / 2 - 0.02 - prof / 2;
         for (const s of [-1, 1]) B(gv, 0.012, bh, prof, int, s * (bw / 2), -gh / 2 + 0.03, zbox, 0);
         B(gv, bw, 0.012, prof, int, 0, -gh / 2 + 0.03, zbox, 0);
         B(gv, bw, bh, 0.012, int, 0, -gh / 2 + 0.03, zbox - prof / 2 + 0.006, 0);
-        if (cfg.puxador === 'cava') B(gv, w - 0.04, 0.012, 0.02, esc, 0, gh / 2 - 0.02, zf + 0.002, 0);
-        else if (cfg.puxador !== 'nenhum') puxadorH(gv, 0, gh / 2 - 0.035, zf + 0.017, Math.min(0.22, w * 0.4), cfg.pegaCor);
-        parte(g, gv, { grupo: 'portas', d: [0, 0, Math.min(0.46, (d - 0.07) * 0.82)], de: i * 0.06 });
+        interiorGaveta(gv, bw, prof - 0.03, -gh / 2 + 0.042, zbox);
+        puxador(gv, { dir: 'h', x: 0, y: gh / 2 - 0.035, z: zf + 0.009, len: Math.min(0.22, w * 0.4), cor: cfg.pegaCor, padrao: cfg.puxador || 'barra', gaveta: true, fr: { cx: 0, cy: 0, w: w - 0.006, h: gh }, borda: 'y+' });
+        parte(g, gv, { grupo: 'portas', d: [0, 0, Math.min(0.62, (d - 0.07) * saidaGaveta(0.82))], de: i * 0.06 });
         g.add(gv);
       }
     } else if (tipo === 'forno') {
@@ -182,7 +186,7 @@ export function armario(g, it, c) {
 
   // tampo e acessórios de bancada
   if (tt) {
-    const tm = matTampo(cfg.tampo);
+    const tm = matTampo(it.tampo || cfg.tampo);
     const dt = d + 0.02 + balanco;
     const zt = 0.01 + balanco / 2 * (cfg.balancoFrente ? 1 : -1);
     B(g, w + (cfg.pontas ? 0.02 : 0), tt, dt, tm, 0, y1, zt, 0.004);
@@ -250,10 +254,11 @@ export function guardaRoupa(g, it, c) {
       }
       // gavetas na base
       const gv = new THREE.Group(); gv.position.set(cx, y0 + 0.16, 0);
-      B(gv, vw - 0.04, 0.2, 0.018, fr, 0, -0.1, d / 2 - 0.012, 0.004);
+      frente(gv, vw - 0.04, 0.2, fr, 0, 0, d / 2 - 0.012, { padrao: 'lisa', so: ['lisa', 'shaker', 'frisada', 'ripada', 'canelada', 'palhinha', 'espelho'] });
       B(gv, vw - 0.1, 0.12, dc - 0.12, int, 0, -0.1, zc - 0.02, 0);
-      puxadorH(gv, 0, 0.0, d / 2 + 0.004, Math.min(0.2, vw * 0.5));
-      parte(g, gv, { grupo: 'portas', d: [0, 0, Math.min(0.4, dc - 0.15)] });
+      interiorGaveta(gv, vw - 0.12, dc - 0.15, -0.09, zc - 0.02);
+      puxador(gv, { dir: 'h', x: 0, y: 0.0, z: d / 2 - 0.003, len: Math.min(0.2, vw * 0.5), padrao: 'barra', gaveta: true, fr: { cx: 0, cy: 0, w: vw - 0.04, h: 0.2 }, borda: 'y+' });
+      parte(g, gv, { grupo: 'portas', d: [0, 0, Math.min(0.5, dc - 0.15) * saidaGaveta(0.8) / 0.8] });
       g.add(gv);
     }
   }
@@ -264,8 +269,8 @@ export function guardaRoupa(g, it, c) {
       const pv = new THREE.Group();
       const zz = d / 2 - 0.008 - (i % 2 ? 0 : 0.026);
       pv.position.set(-w / 2 + (w / n) * (i + 0.5), y0 + 0.003, zz);
-      B(pv, pw - 0.004, ph, 0.016, fr, 0, 0, 0, 0.003);
-      puxadorV(pv, i === 0 ? pw / 2 - 0.04 : -pw / 2 + 0.04, ph * 0.52, 0.014, 0.4);
+      frente(pv, pw - 0.004, ph, fr, 0, ph / 2, 0, { padrao: 'lisa', esp: 0.016, so: ['lisa', 'shaker', 'frisada', 'ripada', 'canelada', 'palhinha', 'vidro', 'vidroCanelado', 'espelho'] });
+      puxador(pv, { dir: 'v', x: i === 0 ? pw / 2 - 0.04 : -pw / 2 + 0.04, y: ph * 0.52, z: 0.008, len: 0.4, padrao: 'barra', fr: { cx: 0, cy: ph / 2, w: pw - 0.004, h: ph }, borda: i === 0 ? 'x+' : 'x-' });
       // painéis pares escorregam sobre o próximo
       const desl = i === 0 ? [(w / n) * 0.96, 0, 0] : i === n - 1 && n > 2 ? [-(w / n) * 0.96, 0, 0] : null;
       if (desl) parte(g, pv, { grupo: 'portas', d: desl });
@@ -277,8 +282,8 @@ export function guardaRoupa(g, it, c) {
       const left = i < n / 2;
       const hx = left ? -w / 2 + gap + i * (pw + gap) : -w / 2 + gap + (i + 1) * pw + i * gap;
       const pv = new THREE.Group(); pv.position.set(hx, y0 + 0.003, d / 2 - 0.010);
-      B(pv, pw, ph, 0.018, fr, left ? pw / 2 : -pw / 2, 0, 0, 0.004);
-      puxadorV(pv, left ? pw - 0.04 : -pw + 0.04, ph * 0.52, 0.017, 0.22);
+      frente(pv, pw, ph, fr, left ? pw / 2 : -pw / 2, ph / 2, 0, { padrao: 'lisa', so: ['lisa', 'shaker', 'provencal', 'frisada', 'ripada', 'canelada', 'palhinha', 'vidro', 'vidroCanelado', 'espelho'] });
+      puxador(pv, { dir: 'v', x: left ? pw - 0.04 : -pw + 0.04, y: ph * 0.52, z: 0.009, len: 0.22, padrao: 'barra', fr: { cx: left ? pw / 2 : -pw / 2, cy: ph / 2, w: pw, h: ph }, borda: left ? 'x+' : 'x-' });
       parte(g, pv, { grupo: 'portas', r: [0, left ? -ANG : ANG, 0] });
       g.add(pv);
     }
@@ -712,9 +717,10 @@ export function acess(g, it, c) {
     case 'bau': {
       B(g, w, h * 0.7, d, mat('madeira', cor), 0, 0, 0, 0.012);
       const pv = new THREE.Group(); pv.position.set(0, h * 0.7, -d / 2);
+      const mv = movimentoTampa(g, pv, w, d, h * 0.7, -1.7);
       B(pv, w + 0.01, h * 0.3, d + 0.01, mat('madeira', cor), 0, 0, d / 2, 0.02);
-      B(pv, 0.06, 0.04, 0.02, mat('metal', '#b9bcc0'), 0, h * 0.12, d + 0.01, 0.004);
-      parte(g, pv, { grupo: 'portas', r: [-1.7, 0, 0] }); g.add(pv);
+      puxador(pv, { dir: 'h', x: 0, y: h * 0.14, z: d + 0.005, len: 0.07, padrao: 'barra', cor: '#b9bcc0', fr: { cx: 0, cy: h * 0.15, w, h: h * 0.3 }, borda: 'y-' });
+      parte(g, pv, { grupo: 'portas', ...mv }); g.add(pv);
       B(g, w - 0.06, 0.02, d - 0.06, mat('tecido', '#e8e3da'), 0, 0.12, 0, 0.01);
       break;
     }
