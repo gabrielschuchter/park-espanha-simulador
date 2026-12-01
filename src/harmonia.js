@@ -5,7 +5,7 @@
 import { catalogoPorId } from './data/catalogo.js';
 import { rectCorners, convexOverlap, pointInPoly, wallInfo, wallPoint, localToPlan } from './geom.js';
 import { tetoY } from './tetoGeo.js';
-import { sobrepoe, apoioDe } from './apoio.js';
+import { sobrepoe, apoioDe, ehFixado } from './apoio.js';
 
 const cat = (it) => catalogoPorId[it.tipo] || {};
 const TAPETES = new Set(['tapete', 'tapeteredondo', 'gabgiro', 'gabcirc', 'balanca', 'tapetehigienico', 'mousepad']);
@@ -62,8 +62,13 @@ function coberturaParede(plan, face, s, w, za, zb) {
 
 // O objeto está apoiado em algo (móvel, nicho ou peça da construtora) cuja superfície coincide com a base dele?
 // Usa o perfil 3D de cada móvel (src/apoio.js): tampo, prateleira interna e fundo de nicho contam.
+// Peça presa em outra (webcam na borda do monitor, barra de luz): basta o centro cair sobre a caixa de um móvel
+// cujo topo coincide com a base dela; o perfil 3D da borda é fino demais para servir de superfície.
 function apoio(plan, it, itens) {
-  return apoioDe(plan, itens.filter((o) => !ehTapete(o) && !ehTeto(o)), it, 0.03);
+  const base = itens.filter((o) => !ehTapete(o) && !ehTeto(o));
+  if (apoioDe(plan, base, it, 0.03)) return true;
+  if (!ehFixado(it)) return false;
+  return base.some((o) => o.uid !== it.uid && Math.abs(z1(o) - it.elev) <= 0.03 && pointInPoly(it.x, it.y, rectCorners(o, -0.02)));
 }
 
 const comodoDe = (plan, x, y) => plan.rooms.find((r) => pointInPoly(x, y, r.poly)) || null;
