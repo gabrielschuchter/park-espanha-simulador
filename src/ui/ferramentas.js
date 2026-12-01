@@ -66,7 +66,9 @@ function desenharParedes() {
       onPick: (o) => { F.brush.paredes = { kind: 'tinta', ...o }; $$('#sw-paredes .sw-orig.on').forEach((x) => x.classList.remove('on')); },
     });
   } else if (F.ptab === 'rev') {
-    el.innerHTML = `<div class="sw-grid">${orig}${REVESTIMENTOS.map((d) => swTex(d, b.kind === 'tex' && b.id === d.id, `data-tex="${d.id}"`)).join('')}</div><p class="nota">Revestimentos para paredes molhadas ou de destaque.</p>`;
+    const gr = {};
+    REVESTIMENTOS.forEach((d) => (gr[d.grupo] ||= []).push(d));
+    el.innerHTML = `<div class="sw-grid">${orig}</div>` + Object.entries(gr).map(([g, l]) => `<h3 class="sub">${g === 'Revestimentos' ? 'Básicos' : g}</h3><div class="sw-grid">${l.map((d) => swTex(d, b.kind === 'tex' && b.id === d.id, `data-tex="${d.id}"`)).join('')}</div>`).join('') + '<p class="nota">Revestimentos para paredes molhadas ou de destaque.</p>';
   } else if (F.ptab === 'tex') {
     const gr = {};
     TEXTURAS_PAREDE.forEach((d) => (gr[d.grupo] ||= []).push(d));

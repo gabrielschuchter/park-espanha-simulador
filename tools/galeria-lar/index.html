@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Galeria do catálogo</title>
+<style>
+  body { margin: 0; font: 13px system-ui, sans-serif; background: #eceae6; color: #222; }
+  #grade { display: grid; grid-template-columns: repeat(4, 400px); grid-auto-rows: 340px; gap: 0; position: relative; }
+  .cel { position: relative; border: 1px solid #d6d3cd; box-sizing: border-box; }
+  .cel span { position: absolute; left: 6px; bottom: 4px; right: 6px; background: rgba(255,255,255,.85); padding: 2px 4px; border-radius: 3px; }
+  canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="grade"></div>
+<script type="module">
+// Galeria para conferência visual: ?cat=<categoria>&estado=0|1&pg=<página>. 12 peças por página, cada uma com câmera própria.
+// Usada por tools/galeria-lar.mjs (Playwright). estado=1 abre portas e gavetas e mostra pessoas sentadas.
+import * as THREE from 'three';
+import { CATALOGO } from '../../src/data/catalogo.js';
+import { buildFurniture } from '../../src/three/furniture3d.js';
+import { aplicarEstado } from '../../src/three/helpers3d.js';
+const qs = new URLSearchParams(location.search);
+const cat = qs.get('cat') || 'eletroport', est = +(qs.get('estado') || 0), pg = +(qs.get('pg') || 0);
+const todos = CATALOGO.filter((c) => c.cat === cat || c.id === cat);
+window.__n = todos.length;
+const itens = todos.slice(pg * 12, pg * 12 + 12);
+const W = 400, H = 340, cols = 4, rows = Math.ceil(itens.length / cols) || 1;
+const grade = document.getElementById('grade');
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setPixelRatio(1); r.setSize(W * cols, H * rows); r.shadowMap.enabled = true; r.setScissorTest(true);
+grade.appendChild(r.domElement);
+itens.forEach((c, i) => {
+  const d = document.createElement('div'); d.className = 'cel';
+  d.innerHTML = `<span>${c.id} · ${c.nome} · ${Math.round(c.w * 100)}×${Math.round(c.d * 100)}×${Math.round(c.h * 100)}</span>`;
+  grade.appendChild(d);
+  const sc = new THREE.Scene(); sc.background = new THREE.Color('#f4f2ee');
+  sc.add(new THREE.HemisphereLight('#ffffff', '#b8b0a4', 1.6));
+  const sol = new THREE.DirectionalLight('#ffffff', 2.2); sol.position.set(2, 4, 3); sol.castShadow = true; sc.add(sol);
+  const it = { ...c, tipo: c.id, uid: 'g' + i };
+  const g = buildFurniture(it, c); g.position.y = c.elev || 0;
+  aplicarEstado(g, { portas: est, cad: est, pes: est });
+  sc.add(g);
+  const chao = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ color: '#dcd6cc' })); chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true; sc.add(chao);
+  const R = Math.max(c.w, c.d, c.h + (c.elev || 0) * 0.3) * 1.25 + 0.25;
+  const cam = new THREE.PerspectiveCamera(40, W / H, 0.01, 50);
+  const yc = (c.elev || 0) + c.h / 2;
+  cam.position.set(R * 0.75, yc + R * 0.55, R * 1.05); cam.lookAt(0, yc, 0);
+  const x = (i % cols) * W, y = (rows - 1 - Math.floor(i / cols)) * H;
+  r.setViewport(x, y, W, H); r.setScissor(x, y, W, H); r.render(sc, cam);
+});
+window.__ok = true;
+</script>
+</body>
+</html>

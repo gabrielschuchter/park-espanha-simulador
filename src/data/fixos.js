@@ -4,6 +4,7 @@
 
 const CORES_LOUCA = [['#f6f5f2', 'Branco'], ['#e9dfcc', 'Bege'], ['#9aa0a6', 'Cinza'], ['#2b2b2d', 'Preto']];
 const METAIS = [['#c9ccd0', 'Cromado'], ['#222224', 'Preto'], ['#c9a05a', 'Dourado'], ['#8c6b4a', 'Bronze']];
+const METAIS_PORTA = [...METAIS, ['#b9bcc0', 'Inox escovado'], ['#8f7442', 'Latão envelhecido'], ['#b87333', 'Cobre'], ['#f2f2f0', 'Branco'], ['#4b4e52', 'Grafite'], ['#c99a86', 'Rosé']];
 const PERFIS = [['#b9bcc0', 'Alumínio'], ['#1c1c1e', 'Preto'], ['#c9a05a', 'Dourado'], ['#f4f2ee', 'Branco']];
 const FRENTES = [['#f1efea', 'Branco'], ['#c9a77c', 'Carvalho'], ['#6e4a31', 'Nogueira'], ['#9aa29a', 'Verde-acinzentado'], ['#2f2e2c', 'Preto'], ['#3f5f6b', 'Petróleo']];
 
@@ -45,13 +46,19 @@ export const FIX_SCHEMA = {
   ],
 };
 
-export const AB_PADRAO = { porta: '#f6f4f0', entrada: '#6e4a31', esquadria: '#f2f2f0', vidro: 'incolor', macaneta: '#c9ccd0' };
+export const AB_PADRAO = { porta: '#f6f4f0', entrada: '#6e4a31', esquadria: '#f2f2f0', vidro: 'incolor', macaneta: '#c9ccd0', estilo: 'lisa', macTipo: 'alavanca', matFolha: 'pintura' };
+const ESTILOS_PORTA = [['lisa', 'Lisa'], ['almofadada', 'Almofadada'], ['frisada', 'Frisada'], ['ripada', 'Ripada'], ['canelada', 'Canelada'], ['vidro', 'Com vidro'], ['veneziana', 'Veneziana (venezianas)']];
+const MACANETAS = [['alavanca', 'Alavanca'], ['bola', 'Bola'], ['barra', 'Barra longa'], ['concha', 'Concha embutida'], ['argola', 'Puxador de argola'], ['sem', 'Sem maçaneta']];
+const MATERIAIS_FOLHA = [['pintura', 'Pintura (cor escolhida)'], ['mad-carvalho', 'Carvalho natural'], ['mad-freijo', 'Freijó'], ['mad-nogueira', 'Nogueira'], ['mad-imbuia', 'Imbuia'], ['mad-carvalho-cinza', 'Carvalho cinza'], ['mad-carvalho-branco', 'Carvalho branqueado'], ['mel-nordico', 'Nórdico claro'], ['mad-ebanizada', 'Ebanizada'], ['mad-demolicao', 'Madeira de demolição']];
 export const AB_SCHEMA = [
   { k: 'porta', nome: 'Portas internas', t: 'cor', op: [['#f6f4f0', 'Branco'], ['#e9e1d3', 'Off-white'], ['#c9a77c', 'Carvalho'], ['#6e4a31', 'Nogueira'], ['#2f2e2c', 'Preto'], ['#3f5f6b', 'Petróleo']] },
   { k: 'entrada', nome: 'Porta de entrada', t: 'cor', op: [['#6e4a31', 'Nogueira'], ['#c9a77c', 'Carvalho'], ['#f6f4f0', 'Branco'], ['#2f2e2c', 'Preto'], ['#7d8461', 'Oliva']] },
   { k: 'esquadria', nome: 'Esquadrias das janelas', t: 'cor', op: [['#f2f2f0', 'Branco'], ['#2b2b2d', 'Preto'], ['#6b4f3a', 'Bronze'], ['#b9bcc0', 'Alumínio natural']] },
   { k: 'vidro', nome: 'Vidro das janelas', t: 'chips', op: [['incolor', 'Incolor'], ['fume', 'Fumê'], ['verde', 'Verde'], ['jateado', 'Jateado']] },
-  { k: 'macaneta', nome: 'Maçanetas', t: 'cor', op: METAIS },
+  { k: 'macaneta', nome: 'Maçanetas', t: 'cor', op: METAIS_PORTA },
+  { k: 'macTipo', nome: 'Modelo das maçanetas', t: 'chips', op: MACANETAS },
+  { k: 'estilo', nome: 'Estilo das portas internas', t: 'chips', op: ESTILOS_PORTA },
+  { k: 'matFolha', nome: 'Material das portas internas', t: 'chips', op: MATERIAIS_FOLHA },
 ];
 
 export const VIDROS = {
@@ -73,8 +80,11 @@ export function abDeAbertura(fix, o) {
 }
 export const ABERTURA_SCHEMA = {
   porta: [
-    { k: 'folha', nome: 'Cor da porta', t: 'cor', op: [['#f6f4f0', 'Branco'], ['#e9e1d3', 'Off-white'], ['#c9a77c', 'Carvalho'], ['#6e4a31', 'Nogueira'], ['#2f2e2c', 'Preto'], ['#3f5f6b', 'Petróleo'], ['#7d8461', 'Oliva']] },
-    { k: 'macaneta', nome: 'Maçaneta', t: 'cor', op: METAIS },
+    { k: 'folha', nome: 'Cor da porta', t: 'cor', op: [['#f6f4f0', 'Branco'], ['#e9e1d3', 'Off-white'], ['#c9a77c', 'Carvalho'], ['#6e4a31', 'Nogueira'], ['#2f2e2c', 'Preto'], ['#3f5f6b', 'Petróleo'], ['#7d8461', 'Oliva'], ['#a9b4a0', 'Verde sálvia'], ['#c47a5a', 'Terracota'], ['#2f3e56', 'Marinho'], ['#dbb5b0', 'Rosa antigo'], ['#d6a93f', 'Mostarda'], ['#9b9d9c', 'Cinza']], mais: true },
+    { k: 'macaneta', nome: 'Maçaneta', t: 'cor', op: METAIS_PORTA },
+    { k: 'macTipo', nome: 'Modelo da maçaneta', t: 'chips', op: MACANETAS },
+    { k: 'estilo', nome: 'Estilo da porta', t: 'chips', op: ESTILOS_PORTA },
+    { k: 'matFolha', nome: 'Material da porta', t: 'chips', op: MATERIAIS_FOLHA },
   ],
   correr: [
     { k: 'esquadria', nome: 'Caixilho', t: 'cor', op: [['#f2f2f0', 'Branco'], ['#2b2b2d', 'Preto'], ['#6b4f3a', 'Bronze'], ['#b9bcc0', 'Alumínio natural']] },

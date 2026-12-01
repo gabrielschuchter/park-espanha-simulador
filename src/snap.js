@@ -2,6 +2,7 @@
 import { rectCorners, convexOverlap, pointInPoly, wallInfo, wallPoint } from './geom.js';
 import { catalogoPorId } from './data/catalogo.js';
 import { distancias } from './analysis.js';
+import { sobrepoe } from './apoio.js';
 
 export function colide(plan, it, itens) {
   if (catalogoPorId[it.tipo]?.livre) return false;
@@ -9,7 +10,8 @@ export function colide(plan, it, itens) {
   if (!plan.rooms.some((r) => pointInPoly(it.x, it.y, r.poly))) return true;
   if (plan.pieces.some((p) => !p.verga && p.z0 < it.elev + it.h && p.z1 > it.elev && convexOverlap(P, p.poly) > 0.005)) return true;
   if (plan.fixos.some((f) => !f.oculto && it.elev < Math.max(f.h, 0.02) && convexOverlap(P, f.poly) > 0.005)) return true;
-  return itens.some((o) => o.uid !== it.uid && !catalogoPorId[o.tipo]?.livre && o.elev < it.elev + it.h && o.elev + o.h > it.elev && convexOverlap(P, rectCorners(o)) > 0.005);
+  // em 3D: em cima, dentro de nicho ou embaixo de tampo não é colisão (perfil do modelo, src/apoio.js)
+  return itens.some((o) => o.uid !== it.uid && !catalogoPorId[o.tipo]?.livre && sobrepoe(it, o, 0.005));
 }
 
 // Móveis de parede: gira o móvel com a frente para o cômodo e encosta o fundo na parede mais próxima

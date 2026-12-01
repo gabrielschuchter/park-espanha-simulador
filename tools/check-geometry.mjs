@@ -1,6 +1,7 @@
 import { TIPOLOGIAS } from '../src/data/tipologias.js';
 import { preparePlan, wallInfo, polyArea, pointInPoly, rectCorners } from '../src/geom.js';
 import fs from 'fs';
+import os from 'os';
 let ok = true;
 for (const t of TIPOLOGIAS.filter(t=>!t.pendente)) {
   const p = preparePlan(t);
@@ -31,6 +32,6 @@ for (const t of TIPOLOGIAS.filter(t=>!t.pendente)) {
   for (const o of p.openings) { svg+=`<polygon points="${P(o.poly)}" fill="${o.porta?'#fff':'#9cf'}" stroke="#555" stroke-width="0.5"/>`; if(o.sweep) svg+=`<polygon points="${P(o.sweep)}" fill="rgba(200,60,60,.15)" stroke="#c33" stroke-width="0.7"/>`; }
   for (const f of p.fixos) svg+=`<polygon points="${P(f.poly)}" fill="#cde" stroke="#357"/>`;
   for (const r of p.rooms){ const [cx,cy]=r.centro; svg+=`<text x="${(cx-x0+pad)*s}" y="${(cy-y0+pad)*s}" font-size="12" text-anchor="middle" font-family="sans-serif">${r.nome} ${r.areaGeo.toFixed(2)}</text>`;}
-  svg+='</svg>'; fs.writeFileSync(`/tmp/claude-0/-home-claude/1156e439-5523-5b4f-afc9-03311e84964c/scratchpad/${t.id}.svg`, svg);
+  svg+='</svg>'; fs.writeFileSync(`${process.env.GEOM_OUT || os.tmpdir()}/${t.id}.svg`, svg);
 }
 console.log(ok?'\nOK':'\nPROBLEMAS');

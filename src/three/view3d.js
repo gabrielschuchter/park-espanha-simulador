@@ -6,13 +6,17 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { wallInfo, wallPoint, rectCorners, pointInPoly, rad, deg, bbox, rayPolys, bordasComodo, roomAt, polyCentroid } from '../geom.js';
 import { catalogoPorId } from '../data/catalogo.js';
 import { buildFurniture, mat } from './furniture3d.js';
+import { materialFolha, decorarFolha, macanetaMesh } from './portas3d.js';
 import { buildFixture, vidro } from './fixos3d.js';
 import { opcoesDe, abDe, abDeAbertura } from '../data/fixos.js';
+import { vaosFechamento, fechDe, nomeFech } from '../data/fechamento.js';
+import { construirFechamento } from './fechamento3d.js';
 import { texCeu, texAcab } from './textures.js';
 import { store, live, commit, select, estadoDe } from '../store.js';
 import { aplicarEstado } from './helpers3d.js';
 import { pisoDe, paredeDe, tetoDe, luzDe, rodapeDe, texParedePorId, tempPorId, COR_PAREDE_PADRAO } from '../data/acabamentos.js';
 import { construirForro, tetoY, tetoMin } from './teto.js';
+import { assentar, ehFixado } from '../apoio.js';
 import { snapItem, colide } from '../snap.js';
 
 const COR_SEL = '#1f9bc2', COR_ERRO = '#e0463a';
@@ -263,6 +267,13 @@ export function createView3D(container, opts = {}) {
     aberturasG = [];
     const H = plan.tip.peDireito, fix = store.projeto?.fix;
     for (const o of plan.openings) { o.sem = !!fix?.[o.id]?.sem; const g = construirAbertura(o, H, abDeAbertura(fix, o)); g.traverse((q) => { q.userData.aberturaId = o.id; }); wallGroups.get(o.wall).g.add(g); aberturasG.push(g); }
+    // fechamento do vão acima do guarda-corpo (rede, tela, vidros): fica no grupo da parede para baixar junto no recorte
+    for (const v of vaosFechamento(plan)) {
+      const g = construirFechamento(v, fechDe(fix, v.wallId, v.largura));
+      const [px, pz] = [v.w.a[0], v.w.a[1]], nd = [v.wi.nx * v.dentro, v.wi.ny * v.dentro];
+      g.traverse((q) => { q.userData.fechId = v.id; q.userData.fechLado = [px, pz, nd[0], nd[1]]; });
+      wallGroups.get(v.wallId)?.g.add(g); aberturasG.push(g);
+    }
   }
 
   function construirAbertura(o, H, ab = abDe(null)) {
@@ -289,7 +300,7 @@ export function createView3D(container, opts = {}) {
       const vt = boxWall(w, o.s0 - 0.02, o.s1 + 0.02, o.altura, o.altura + 0.04, mat('laca', '#f4f2ee'), w.t + 0.02); if (vt) g.add(vt);
       const so = boxWall(w, o.s0, o.s1, 0, 0.006, mat('granito'), w.t); if (so) g.add(so);
       const larg = o.largura - 0.03;
-      const folha = new THREE.Mesh(new THREE.BoxGeometry(larg, o.altura - 0.01, 0.035), o.entrada ? mat('madeira', ab.folha) : mat('laca', ab.folha));
+      const folha = new THREE.Mesh(new THREE.BoxGeometry(larg, o.altura - 0.01, 0.035), materialFolha(ab, o.entrada));
       const dir = [o.open[0] - o.hinge[0], o.open[1] - o.hinge[1]];
       const L = Math.hypot(...dir), ux = dir[0] / L, uy = dir[1] / L;
       const cx = o.hinge[0] + ux * (larg / 2 + 0.02);
@@ -297,9 +308,12 @@ export function createView3D(container, opts = {}) {
       folha.position.set(cx + (o.dobradica === 'a' ? wi.ux : -wi.ux) * 0.02, (o.altura - 0.01) / 2, cy + (o.dobradica === 'a' ? wi.uy : -wi.uy) * 0.02);
       folha.rotation.y = -Math.atan2(uy, ux);
       folha.castShadow = true; folha.receiveShadow = true; g.add(folha);
-      const mac = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.02), new THREE.MeshStandardMaterial({ color: ab.macaneta, roughness: 0.25, metalness: 0.85 }));
-      mac.position.set(folha.position.x + ux * (larg / 2 - 0.08), 1.05, folha.position.z + uy * (larg / 2 - 0.08));
-      mac.position.x += -uy * 0.03 * (o.abre || 1); mac.rotation.y = folha.rotation.y; g.add(mac);
+      decorarFolha(folha, larg, o.altura - 0.01, ab);
+      if (ab.macTipo !== 'sem') {
+        const mac = macanetaMesh(ab.macTipo, ab.macaneta);
+        mac.position.set(folha.position.x + ux * (larg / 2 - 0.08), ab.macTipo === 'barra' ? 1.1 : 1.05, folha.position.z + uy * (larg / 2 - 0.08));
+        mac.position.x += -uy * 0.03 * (o.abre || 1); mac.rotation.y = folha.rotation.y; g.add(mac);
+      }
     } else if (o.correr) {
       const so = boxWall(w, o.s0, o.s1, 0, 0.006, mat('granito'), w.t); if (so) g.add(so);
       const meio = (o.s0 + o.s1) / 2;
@@ -420,9 +434,11 @@ export function createView3D(container, opts = {}) {
           const cob = cobertos.find(([c0, c1]) => m > c0 && m < c1);
           if (!cob) continue;
           const grupo = wallGroups.get(cob[2]).sub;
-          let faixas = [[0, H]];
+          // paredes baixas (guarda-corpo da varanda, 1,20 m) não têm acabamento acima da própria altura: o vão fica aberto
+          const Hw = Math.min(H, plan.wallsById[cob[2]]?.altura ?? H);
+          let faixas = [[0, Hw]];
           const ab = abert.find((x) => m > x.a && m < x.b);
-          if (ab) faixas = ab.o.porta ? [[ab.o.altura, H]] : [[0, ab.o.peitoril], [ab.o.peitoril + ab.o.altura, H]];
+          if (ab) faixas = ab.o.porta ? [[ab.o.altura, Hw]] : [[0, ab.o.peitoril], [ab.o.peitoril + ab.o.altura, Hw]];
           const esp = especiais.find((e) => m > e[0] && m < e[1]);
           // camadas de baixo para cima: [z0, z1, material, cobre]
           let camadas;
@@ -629,7 +645,7 @@ export function createView3D(container, opts = {}) {
 
   // ------------------------------------------------------------ móveis
   const anims = [];
-  const sigItem = (it) => [it.tipo, it.w, it.d, it.h, it.cor, it.cor2].join('|');
+  const sigItem = (it) => [it.tipo, it.w, it.d, it.h, it.cor, it.cor2, it.mat, it.mat2, it.pux, it.puxCor, it.frente, it.gav, it.gavInt, it.tampa, it.tampo].join('|');
   function aplicarTetoItem(it) {
     const c = catalogoPorId[it.tipo];
     if (c?.teto) it.elev = Math.round((tetoY(plan, acab(), it.x, it.y) - it.h) * 1000) / 1000;
@@ -1073,6 +1089,7 @@ export function createView3D(container, opts = {}) {
     if (a.kind === 'item') { const it = store.projeto.itens.find((i) => i.uid === a.uid); return it ? { ...a, nome: it.nome, estados: estadosDoItem(a.uid), livre: !!catalogoPorId[it.tipo]?.teto } : null; }
     if (a.kind === 'fixo') { const f = plan.fixos.find((x) => x.id === a.id); return f ? { ...a, nome: f.nome } : null; }
     if (a.kind === 'abertura') return { ...a, nome: nomeAbertura(a.id) };
+    if (a.kind === 'fechamento') { const w = plan.tip.walls.find((q) => 'fech-' + q.id === a.id); return w ? { ...a, nome: nomeFech(fechDe(store.projeto?.fix, w.id)) } : null; }
     if (a.kind === 'interruptor') { const r = plan.rooms.find((q) => q.id === a.room); return { ...a, nome: `Interruptor · ${r?.nome || ''}` }; }
     if (a.kind === 'superficie') { const r = plan.rooms.find((q) => q.id === a.room); return { ...a, nome: `${{ parede: 'Parede', piso: 'Piso', teto: 'Teto' }[a.tipo]}${r ? ' · ' + r.nome : ''}` }; }
     return null;
@@ -1080,9 +1097,16 @@ export function createView3D(container, opts = {}) {
   function alvoDoRaio(rc, { maxObj = Infinity, maxSup = Infinity } = {}) {
     const lista = [...swMeshes, ...moveis.children, ...fixosG, ...aberturasG, ...peleMeshes, ...pisoMeshes, ...caixasParede];
     if (tetosG.visible) lista.push(...tetoMeshes);
+    let fechAtras = null; // vão de fechamento visto de fora: só vale se nada atrás dele for atingido
     for (const h of rc.intersectObjects(lista, true)) {
       if (!visivelDe(h.object)) continue;
       const u = h.object.userData;
+      if (u.fechId) {
+        const fa = h.distance <= maxObj ? { kind: 'fechamento', id: u.fechId, dist: h.distance, point: h.point } : null;
+        const [px, pz, nx, nz] = u.fechLado, o = rc.ray.origin;
+        if (u.fechAlvo && (o.x - px) * nx + (o.z - pz) * nz < 0) { fechAtras = fechAtras || fa; continue; }
+        return fa;
+      }
       if (u.sw) return h.distance <= maxObj ? { kind: 'interruptor', room: u.sw, id: 'sw-' + u.sw, dist: h.distance } : null;
       if (u.uid) return h.distance <= maxObj ? { kind: 'item', uid: u.uid, dist: h.distance, point: h.point } : null;
       if (u.fixoId) return h.distance <= maxObj ? { kind: 'fixo', id: u.fixoId, dist: h.distance, point: h.point } : null;
@@ -1092,7 +1116,7 @@ export function createView3D(container, opts = {}) {
       if (h.object.material && h.object.material.transparent && h.object.material.opacity < 0.3) continue;
       return null;
     }
-    return null;
+    return fechAtras;
   }
   const chaveAlvo = (a) => (a ? `${a.kind}:${a.uid || a.id || a.room + '|' + (a.edge ?? '') + '|' + a.tipo}` : '');
   function pontoPiso(ev, y = 0) {
@@ -1232,7 +1256,7 @@ export function createView3D(container, opts = {}) {
       const it = store.projeto.itens.find((i) => i.uid === uid);
       select(uid);
       const p = pontoPiso(ev, it.elev || 0);
-      if (p) { drag = { kind: 'move', uid, dx: it.x - p.x, dz: it.y - p.z, moved: false, ox: it.x, oy: it.y }; controls.enabled = false; el.setPointerCapture(ev.pointerId); }
+      if (p) { drag = { kind: 'move', uid, e0: it.elev || 0, dx: it.x - p.x, dz: it.y - p.z, moved: false, ox: it.x, oy: it.y, sx: ev.clientX, sy: ev.clientY }; controls.enabled = false; el.setPointerCapture(ev.pointerId); }
       return;
     }
     // peça da construtora: arrasta pelo piso como um móvel (o clique sem arrasto abre a edição)
@@ -1294,7 +1318,8 @@ export function createView3D(container, opts = {}) {
     }
     if (drag) {
       const it = store.projeto.itens.find((i) => i.uid === drag.uid); if (!it) return;
-      const p = pontoPiso(ev, it.elev || 0); if (!p) return;
+      // plano do arrasto fixo na altura em que foi pego: o objeto pode cair da mesa ou subir no aparador sem o cursor saltar
+      const p = pontoPiso(ev, drag.e0 ?? (it.elev || 0)); if (!p) return;
       if (drag.kind === 'rot') {
         live((proj) => {
           const x = proj.itens.find((i) => i.uid === drag.uid);
@@ -1304,7 +1329,9 @@ export function createView3D(container, opts = {}) {
         });
         return;
       }
-      if (!drag.moved && Math.hypot(p.x + drag.dx - drag.ox, p.z + drag.dz - drag.oy) < 0.02) return;
+      // um clique para selecionar quase sempre treme alguns pixels; sem esta folga o móvel saía do lugar
+      // (e o encaixe na parede o puxava dezenas de centímetros). Só vira arrasto depois de 6 px na tela.
+      if (!drag.moved && Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) < 6) return;
       if (!drag.moved) { drag.moved = true; opts.onPegar?.('move', it); }
       let encostou = false;
       live((proj) => {
@@ -1416,6 +1443,7 @@ export function createView3D(container, opts = {}) {
           const a = alvoDoRaio(ray, { maxObj: mode === 'passeio' ? 9 : Infinity, maxSup: -1 });
           if (a?.kind === 'fixo') { down = null; opts.onEditar?.({ kind: 'fixo', id: a.id }); return; }
           if (a?.kind === 'abertura') { down = null; opts.onEditar?.({ kind: 'abertura', id: a.id }); return; }
+          if (a?.kind === 'fechamento') { down = null; opts.onEditar?.({ kind: 'fechamento', id: a.id }); return; }
         }
         const agora = ev.timeStamp;
         const duplo = mode !== 'passeio' && ultimoToque && agora - ultimoToque.t < 320 && Math.hypot(ev.clientX - ultimoToque.x, ev.clientY - ultimoToque.y) < 26;
@@ -1430,7 +1458,10 @@ export function createView3D(container, opts = {}) {
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', (ev) => { ptrs.delete(ev.pointerId); if (!ptrs.size) pinca = null; if (drag) commit(); drag = null; down = null; controls.enabled = mode !== 'passeio'; });
   el.addEventListener('pointerleave', () => { if (!drag) { mostrarHover(null); opts.onHover?.(null); } });
-  el.addEventListener('wheel', (ev) => { if (mode === 'passeio' && carry.ativo) { ev.preventDefault(); girarCarry(ev.deltaY > 0 ? 15 : -15); return; } if (mode === 'passeio') { ev.preventDefault(); fovManual = true; camera.fov = Math.max(45, Math.min(95, camera.fov + ev.deltaY * 0.03)); camera.updateProjectionMatrix(); dirty = true; } }, { passive: false });
+  // roda em pixels, com o mesmo tratamento do zoom da maquete: linhas (Firefox) e páginas convertidas, e no máximo
+  // um passo de roda comum por evento, para roda acelerada ou trackpad com inércia não darem salto
+  const rodaPx = (ev) => { const d = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 100 : 1); return Math.max(-120, Math.min(120, d)); };
+  el.addEventListener('wheel', (ev) => { if (mode === 'passeio' && carry.ativo) { ev.preventDefault(); girarCarry(ev.deltaY > 0 ? 15 : -15); return; } if (mode === 'passeio') { ev.preventDefault(); fovManual = true; camera.fov = Math.max(45, Math.min(95, camera.fov + rodaPx(ev) * 0.03)); camera.updateProjectionMatrix(); dirty = true; } }, { passive: false });
   controls.addEventListener('change', requestRender);
   controls.addEventListener('start', () => { autoFit = false; });
 
@@ -1451,6 +1482,7 @@ export function createView3D(container, opts = {}) {
       } else if (mira.uid && !ev.repeat) {
         if (ev.code === 'KeyE') { opts.onMiraAcao?.('pegar', mira.uid); ev.preventDefault(); return; }
         if (ev.code === 'KeyF') { opts.onMiraAcao?.('abrir', mira.uid); ev.preventDefault(); return; }
+      } else if (mira.info?.kind === 'fechamento' && !ev.repeat && ev.code === 'KeyF') { opts.onMiraAcao?.('fech', null, mira.info); ev.preventDefault(); return;
       } else if (mira.info && !ev.repeat && ev.code === 'KeyE') { opts.onMiraAcao?.(mira.info.kind === 'fixo' ? 'pegar' : 'editar', null, mira.info); ev.preventDefault(); return; }
     }
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft'].includes(ev.code)) {
@@ -1620,7 +1652,14 @@ export function createView3D(container, opts = {}) {
     } else if (carry.elevManual != null) elev = (tipo === 'sobre' ? elev : 0) + carry.elevManual;
     it.elev = carry.fixo ? 0 : Math.max(0, Math.min(2.6, elev));
     if (c?.teto) aplicarTetoItem(it);
-    const ok = tipo !== 'vazio' && !colide(plan, it, outros);
+    // mirando o tampo, a prateleira ou o fundo de um nicho: assenta na superfície real do modelo (src/apoio.js).
+    // Se ali não cabe ou não há apoio sob o objeto, o fantasma fica vermelho na altura mirada (não despenca no chão).
+    let semApoio = false;
+    if (tipo === 'sobre' && !carry.fixo && carry.elevManual == null && !ehFixado(it)) {
+      const mirado = it.elev, z = assentar(plan, outros, it, { ref: mirado + 0.03 });
+      if (z == null || z < mirado - 0.05) { it.elev = mirado; semApoio = true; }
+    }
+    const ok = tipo !== 'vazio' && !semApoio && !colide(plan, it, outros);
     const sig = [it.x.toFixed(3), it.y.toFixed(3), it.elev.toFixed(3), it.rot.toFixed(1), ok, tipo].join('|');
     if (sig === carry.ultimo && !forcar) return;
     carry.ultimo = sig; carry.valido = ok; carry.vazio = tipo === 'vazio';
@@ -1733,6 +1772,7 @@ export function createView3D(container, opts = {}) {
       autoFit = false; animarCamera(alvo.clone().add(off), alvo);
     },
     syncEstados, estadosDoItem,
+    recursosDoItem(uid) { return meshPorUid.get(uid)?.userData.recursos || null; },
     carregar, carregarFixo, posicionarFixos, cancelarCarry, confirmarCarry, girarCarry, alturaCarry, carryAtivo: () => carry.ativo, miraUid: () => mira.uid, miraInfo: () => mira.info,
     refreshLuz() { if (!plan) return; aplicarEmissivos(); atualizarPool(); atualizarPontos(); },
     setMode(m) { if (m === mode) return; if (m !== 'passeio') cancelarCarry(); mode = m; walk.keys.clear(); aplicarModo(); opts.onMode?.(m); },
@@ -1801,6 +1841,16 @@ export function createView3D(container, opts = {}) {
       chamadas: renderer.info.render.calls, tris: renderer.info.render.triangles,
     }),
     info: () => ({ mode, pos: walk.pos.toArray(), yaw: walk.yaw, pitch: walk.pitch, fov: camera.fov, cam: camera.position.toArray(), alvo: controls.target.toArray(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+    // setas do teclado: "para a direita / para cima na tela" vira o eixo da planta mais próximo do que a câmera mostra.
+    // Frente da câmera e "cima" da tela, ambos projetados no piso, apontam para o fundo da cena; somados, valem tanto
+    // para a maquete inclinada quanto para a vista de cima (que olha reto para baixo).
+    eixoDaTela(du, dv) {
+      const f = camera.getWorldDirection(new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)).setY(0);
+      if (f.lengthSq() < 1e-8) return [du, dv];
+      f.normalize();
+      const wx = -f.z * du - f.x * dv, wz = f.x * du - f.z * dv, m = Math.hypot(du, dv);
+      return Math.abs(wx) >= Math.abs(wz) ? [Math.sign(wx) * m, 0] : [0, Math.sign(wz) * m];
+    },
     projetar(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera); const r = el.getBoundingClientRect(); return [r.left + (v.x * 0.5 + 0.5) * r.width, r.top + (-v.y * 0.5 + 0.5) * r.height]; },
     dispose() { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); renderer.dispose(); },
   };

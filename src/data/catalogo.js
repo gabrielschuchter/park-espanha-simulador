@@ -3,6 +3,14 @@
 // `parede`: item fixado na parede (encosta o fundo na parede ao arrastar).
 // `livre`: não participa da checagem de colisão (tapetes).
 // `teto`: fixado no forro (a altura acompanha o rebaixo do cômodo). `luz`: emite luz (tipo, intensidade, altura relativa).
+import { ITENS_COZSALA, CATEGORIAS_COZSALA } from './catalogo-cozsala.js';
+
+import { ITENS_PRESETS } from './catalogo-presets.js';
+import { CATALOGO_CASA, CATEGORIAS_CASA } from './catalogo-casa.js';
+
+import { CATALOGO_ESCRITORIO, CATEGORIAS_ESCRITORIO } from './catalogo-escritorio.js';
+
+import { CATALOGO_LAR, CATEGORIAS_LAR } from './catalogo-lar.js';
 
 export const CORES = {
   tecido: [
@@ -25,11 +33,17 @@ export const CATEGORIAS = [
   { id: 'banheiro', nome: 'Banheiro' },
   { id: 'servico', nome: 'Serviço' },
   { id: 'trabalho', nome: 'Trabalho' },
+  ...CATEGORIAS_ESCRITORIO,
   { id: 'luz', nome: 'Iluminação' },
   { id: 'deco', nome: 'Decoração' },
   { id: 'escala', nome: 'Medidas e escala' },
   { id: 'meu', nome: 'Meus móveis' },
 ];
+// categorias extras entram logo depois da categoria indicada em `depoisDe`
+for (const k of CATEGORIAS_COZSALA) CATEGORIAS.splice(CATEGORIAS.findIndex((c) => c.id === k.depoisDe) + 1, 0, { id: k.id, nome: k.nome });
+
+// categorias do catálogo "lar" entram logo depois da categoria indicada em `depoisDe`
+for (const k of CATEGORIAS_LAR) CATEGORIAS.splice(CATEGORIAS.findIndex((c) => c.id === k.depoisDe) + 1, 0, { id: k.id, nome: k.nome });
 
 const I = (id, cat, nome, w, d, h, modelo, extra = {}) => ({ id, cat, nome, w, d, h, modelo, elev: 0, ...extra });
 
@@ -206,8 +220,19 @@ export const CATALOGO = [
   I('gabgiro', 'escala', 'Giro de 1,50 m (cadeira de rodas)', 1.50, 1.50, 0.02, 'gabarito', { livre: true, cor: '#2aa7d8', cfg: { k: 'giro' } }),
   I('gabcirc', 'escala', 'Faixa de circulação de 90 cm', 0.90, 1.50, 0.02, 'gabarito', { livre: true, cor: '#59b36b', cfg: { k: 'faixa' } }),
   I('gabcubo', 'escala', 'Cubo de 1 m (volume)', 1.00, 1.00, 1.00, 'gabarito', { livre: true, cor: '#d89a2a', cfg: { k: 'cubo' } }),
+  // ------------------------------------------------------------------ Itens dos presets de apartamento
+  ...ITENS_PRESETS,
   // ------------------------------------------------------------------ Meus móveis
   I('caixa', 'meu', 'Móvel sob medida', 1.00, 0.50, 0.80, 'caixa', { cor: '#c9a77c', paleta: 'madeira', personalizado: true }),
+  ...CATALOGO_ESCRITORIO,
 ];
+// ampliação de cozinha, sala e jantar (arquivo próprio); "Meus móveis" continua por último
+CATALOGO.splice(CATALOGO.findIndex((c) => c.cat === 'meu'), 0, ...ITENS_COZSALA);
+// ampliação de eletros, mesas, cadeiras, luminárias, lazer e bebê (arquivo próprio); "Meus móveis" continua por último
+CATALOGO.splice(CATALOGO.findIndex((c) => c.cat === 'meu'), 0, ...CATALOGO_LAR);
+
+// Catálogo ampliado (quarto, climatização, pet, banheiro, serviço, organização): src/data/catalogo-casa.js
+for (const c of CATEGORIAS_CASA) CATEGORIAS.splice(CATEGORIAS.findIndex((x) => x.id === c.antes), 0, { id: c.id, nome: c.nome });
+CATALOGO.push(...CATALOGO_CASA);
 
 export const catalogoPorId = Object.fromEntries(CATALOGO.map((c) => [c.id, c]));

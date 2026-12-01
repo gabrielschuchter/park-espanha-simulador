@@ -32,7 +32,7 @@ export const AL = {
 };
 const casa = (it, alias) => (AL[alias] ? AL[alias].includes(it.tipo) : it.tipo === alias);
 const FIXO_KIND = { bancada: 'cozinha', tanque: 'servico', vaso: 'banho', lavatorio: 'banho', box: 'banho' };
-const COZ_CAT = new Set(['eletro', 'cozinha', 'jantar']);
+const COZ_CAT = new Set(['eletro', 'cozinha', 'cozorg', 'jantar']);
 // o que o estilo pode tirar do cômodo para pôr a sua versão
 const DECORATIVO = new Set(['deco', 'luz']);
 

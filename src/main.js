@@ -5,16 +5,20 @@ import { CATEGORIAS, CORES, catalogoPorId } from './data/catalogo.js';
 import { ACAB_VAZIO, luzDe } from './data/acabamentos.js';
 import { preparePlan, pointInPoly, localToPlan, polyArea, aplicarFixos } from './geom.js';
 import {
-  store, subscribe, notificar, edit, live, commit, undo, redo, select, selected, novoItem, uid,
-  abrirProjeto, criarProjeto, renomear, exportarJSON, importarJSON, itensSugeridos, salvarAgora, marcarNovo, uso, setUso, usoEfetivo, temAjuste, estadoDe, alternarUsoItem, seguirGeral, seguirGeralTodos, contarAjustes,
+  store, subscribe, notificar, edit, live, commit, undo, redo, select, selected, novoItem, uid, setReconciliador,
+  abrirProjeto, criarProjeto, renomear, exportarJSON, importarJSON, itensSugeridos, layoutsDe, salvarAgora, marcarNovo, uso, setUso, usoEfetivo, temAjuste, estadoDe, alternarUsoItem, seguirGeral, seguirGeralTodos, contarAjustes,
 } from './store.js';
 import { analisar, circulacao, distancias, portaFrase } from './analysis.js';
 import { createPlan2D } from './plan2d.js';
 import { snapItem, colide, levarParaParede } from './snap.js';
+import { reconciliar, assentar, superficieEm, ehFixado, apoioDe } from './apoio.js';
 import { tetoY } from './tetoGeo.js';
+import { GRUPOS, modulosDe, moduloPorId } from './data/layouts.js';
+import { aplicarModulo, nomeDaZona } from './data/layouts/modulos.js';
 import * as Som from './audio.js';
 import { tocar, tocarPasso } from './audio.js';
 import { abrirCoresMarca } from './ui/cores.js';
+import { acabamentoMoveisHtml, ligarAcabamentoMoveis, recursosDe } from './ui/acab-moveis-ui.js';
 import { $, $$, esc, cm, fmtM2, mobile, toque, toast, abrirDialogo, confirmar, baixar, slug, carregando, frame } from './ui/util.js';
 import { renderHome, iniciarHome } from './ui/home.js';
 import { renderCatalogo, iniciarCatalogo } from './ui/catalogo-ui.js';
@@ -22,14 +26,17 @@ import {
   iniciarFerramentas, redesenharFerramentas, desenharLuz, aplicar, alternarLuzComodo, trocarFerramenta, ajustarItensTeto, escopoAtual, montarCartaoSuperficie } from './ui/ferramentas.js';
 import { exportarPlantaPng, exportarPlantaSvg, exportarCsv, exportarFoto, itensPorComodo } from './ui/exportar.js';
 import { abrirTour, tourVisto } from './ui/tour.js';
-import { iniciarPecas, renderPecas, selecionarPeca, montarCartaoPeca, montarCartaoAbertura } from './ui/pecas.js';
+import { iniciarPecas, renderPecas, selecionarPeca, montarCartaoPeca, montarCartaoAbertura, montarCartaoFechamento } from './ui/pecas.js';
 import { DICAS } from './data/dicas.js';
 import { aplicarObra, assinaturaObra } from './obra.js';
 import { iniciarObra, eventoObra, entrarObra, sairObra, atualizarObra } from './ui/obra.js';
 import { iniciarEstilos, abrir as abrirEstilos, fechar as fecharEstilos, fecharPrev, aplicarTema } from './ui/estilos.js';
 import { TEMAS } from './data/estilos.js';
+import { vaosFechamento, fechDe, TIPOS_FECH, POSICOES } from './data/fechamento.js';
 
 let plan = null, plan2d = null, view3d = null, view3dLoading = null;
+// objetos apoiados acompanham o móvel de baixo; o objeto arrastado assenta no tampo, nicho ou piso (src/apoio.js)
+setReconciliador((antes, itens) => { if (plan) reconciliar(plan, antes, itens); });
 let cartaoAtual = null;
 let viewMode = '2d', tool = 'moveis', ferrAberto = true, inspMobile = false, forroAuto = false, periodo = 'dia', paredesModo = 'recorte';
 let ultimaAnalise = { alertas: [], circ: null };
@@ -464,12 +471,39 @@ function adicionar(catId, ponto, exato = false, extra = {}) {
     else if (c.parede && !c.teto) snapItem(plan, itens, it);
   }
   ajustarTeto(it);
+  const onde = apoiarNovo(it, p, exato);
   marcarNovo(it.uid);
   edit((proj) => proj.itens.push(it));
   select(it.uid);
   tocar(c.luz ? 'lampada' : 'montar');
   if (mobile()) { ferrAberto = false; atualizarLayout(); }
-  toast(`${it.nome} adicionado (${cm(it.w)} × ${cm(it.d)} cm).`);
+  toast(`${it.nome} adicionado (${cm(it.w)} × ${cm(it.d)} cm)${onde}.`);
+}
+// Objeto de bancada, mesa ou prateleira (altura padrão acima do piso no catálogo): vai para a superfície livre
+// mais próxima do ponto (tampo, nicho, bancada da construtora) em vez de ficar flutuando a 75 cm do chão.
+// Sem superfície por perto, assenta no piso. Móveis de piso, de parede e de teto não mudam.
+function apoiarNovo(it, p, exato) {
+  const c = catalogoPorId[it.tipo];
+  if (ehFixado(it) || !(c.elev > 0.02)) return '';
+  const itens = store.projeto.itens;
+  const nome = () => {
+    const d = apoioDe(plan, itens, it)?.donos[0]; if (!d) return '';
+    const o = d.startsWith('fix:') ? plan.fixos.find((f) => 'fix:' + f.id === d) : itens.find((i) => i.uid === d);
+    return o ? ` sobre ${o.nome.toLowerCase()}` : '';
+  };
+  const ok = () => superficieEm(plan, itens, it) != null && !colide(plan, it, itens);
+  const x0 = exato ? it.x : p[0], y0 = exato ? it.y : p[1];
+  for (let r = 0; r <= (exato ? 1.2 : 2.4); r += 0.1) {
+    const n = r === 0 ? 1 : Math.ceil(r * 24);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      it.x = Math.round((x0 + Math.cos(a) * r) * 100) / 100; it.y = Math.round((y0 + Math.sin(a) * r) * 100) / 100;
+      if (ok()) return nome();
+    }
+  }
+  if (!exato) encontrarLugar(it, p); else { it.x = x0; it.y = y0; }
+  it.elev = 0; // sem superfície por perto: assenta no piso
+  return '';
 }
 function soltarEm(cx, cy) {
   const dentro = (r) => r.width > 0 && cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
@@ -556,6 +590,11 @@ function aoMirar(info) {
     tip.textContent = teclado ? `${info.nome} · clique edita · E move` : info.nome;
     ac.innerHTML = bt('pegar', 'Mover') + bt('editar', 'Editar', true); ac.hidden = false; return;
   }
+  if (info.kind === 'fechamento') {
+    const v = vaoFech(info.id), o = v && fechDe(store.projeto.fix, v.wallId, v.largura), abre = o && TIPOS_FECH[o.tipo].abre;
+    tip.textContent = teclado ? `${info.nome} · clique edita${abre ? ' · F abre e fecha' : ''}` : info.nome;
+    ac.innerHTML = (abre ? bt('fech', o.posicao === 'fechado' ? 'Abrir' : 'Fechar') : '') + bt('editar', o?.tipo === 'aberto' ? 'Fechar a varanda' : 'Editar', true); ac.hidden = false; return;
+  }
   if (info.kind === 'abertura') {
     tip.textContent = teclado ? `${info.nome} · clique edita` : info.nome;
     ac.innerHTML = bt('editar', 'Editar', true); ac.hidden = false; return;
@@ -570,6 +609,7 @@ function aoMirar(info) {
     + bt('editar', 'Editar', true);
   ac.hidden = false;
 }
+const vaoFech = (id) => (plan ? vaosFechamento(plan).find((v) => v.id === id) : null);
 // abre a ferramenta sem alternar (setTool fecha o painel se a ferramenta já estiver ativa)
 function abrirTool(t) {
   if (tool === t) { ferrAberto = true; inspMobile = false; if (t === 'fixos') renderPecas(); atualizarLayout(); tocar('abrir'); }
@@ -608,6 +648,11 @@ function renderCartao() {
     const f = plan.fixos.find((x) => x.id === a.id); if (!f) { fecharCartao(true); return; }
     tit = f.nome; sub = [nomeComodo(f.x, f.y), f.movido ? 'fora da posição original' : '', f.oculto ? 'oculta' : ''].filter(Boolean).join(' · ');
     corpo.onclick = null; montarCartaoPeca(corpo, a.id);
+  } else if (a.kind === 'fechamento') {
+    const v = vaoFech(a.id); if (!v) { fecharCartao(true); return; }
+    const o = fechDe(store.projeto.fix, v.wallId, v.largura);
+    tit = 'Fechamento da varanda'; sub = `${TIPOS_FECH[o.tipo].nome}${TIPOS_FECH[o.tipo].abre ? ' · ' + POSICOES.find((p) => p[0] === o.posicao)[1].toLowerCase() : ''}`;
+    corpo.onclick = null; montarCartaoFechamento(corpo, a.id);
   } else if (a.kind === 'abertura') {
     const o = plan.openings.find((x) => x.id === a.id); if (!o) { fecharCartao(true); return; }
     const porta = o.porta;
@@ -633,6 +678,12 @@ function acaoMira(acao, uid, info) {
   info = info || view3d?.miraInfo();
   if (acao === 'editar') { editarAlvo(info || (uid ? { kind: 'item', uid } : null)); return; }
   if (acao === 'luz' && info?.room) { alternarLuzComodo(info.room); aoMirar(view3d?.miraInfo()); return; }
+  if (acao === 'fech' && info?.kind === 'fechamento') {
+    const v = vaoFech(info.id); if (!v) return;
+    const o = fechDe(store.projeto.fix, v.wallId, v.largura); if (!TIPOS_FECH[o.tipo].abre) return;
+    setFixo(info.id, { posicao: o.posicao === 'fechado' ? 'aberto' : 'fechado' }); tocar(o.posicao === 'fechado' ? 'abrir' : 'fechar');
+    aoMirar(view3d?.miraInfo()); return;
+  }
   if (acao === 'aplicar' && info?.kind === 'superficie') { aplicar(info.tipo, info.room, info.edge, true); return; }
   if (acao === 'pegar' && info?.kind === 'fixo') { fecharCartao(true); view3d?.carregarFixo(info.id); tocar('pegar'); return; }
   const it = store.projeto.itens.find((i) => i.uid === (uid || info?.uid)); if (!it || !view3d) return;
@@ -705,6 +756,7 @@ function renderInspItem(it) {
     </div>
     ${usoHtml(it)}
     ${pal ? `<div class="grupo"><h3>Acabamento</h3><div class="cores" id="i-cores">${pal.map(([hex, nome]) => `<button class="cor${hex === it.cor ? ' on' : ''}" style="background:${hex}" data-cor="${hex}" aria-label="${nome}" title="${nome}"></button>`).join('')}</div>${c.paleta === 'madeira' ? `<button type="button" class="btn btn-sm" id="i-maiscores">Cores de tinta de marca…</button>${it.corNome ? `<p class="nota">${esc(it.corNome)}</p>` : ''}` : ''}</div>` : ''}
+    ${acabamentoMoveisHtml(it, c, recursosDe(c, view3d?.recursosDoItem?.(it.uid)))}
     <div class="grupo"><h3>Avisos</h3><ul class="alertas" id="i-alertas"></ul></div>
     <div class="acoes-row">
       <button class="btn btn-sm" id="i-dup">Duplicar</button>
@@ -762,6 +814,10 @@ $('#insp-item').addEventListener('change', (ev) => {
     edit(() => { it.x = Math.round((it.x + px) * 1000) / 1000; it.y = Math.round((it.y + py) * 1000) / 1000; ajustarTeto(it); });
   }
   tocar('encaixe');
+});
+ligarAcabamentoMoveis($('#insp-item'), {
+  sel: () => selected(), mudar: (fn) => edit(fn), catalogo: (it) => catalogoPorId[it.tipo], tocar,
+  redesenhar: (it) => { renderInspItem(it); setTimeout(() => { const el = selected(); if (el && inspUid === el.uid && view3d?.recursosDoItem) renderInspItem(el); }, 250); },
 });
 $('#insp-item').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('input')) ev.target.blur(); });
 $('#insp-item').addEventListener('click', (ev) => {
@@ -998,6 +1054,10 @@ $('#btn-undo').addEventListener('click', () => { undo(); tocar('desfazer'); });
 $('#btn-redo').addEventListener('click', () => { redo(); tocar('refazer'); });
 
 // ======================================================================== teclado
+// lado a lado: as setas seguem a última vista em que o mouse ou o dedo tocou
+let ultimaVista = '2d';
+$('#plan-host')?.addEventListener('pointerdown', () => { ultimaVista = '2d'; }, { capture: true });
+$('#vista-3d')?.addEventListener('pointerdown', () => { ultimaVista = '3d'; }, { capture: true });
 window.addEventListener('keydown', (ev) => {
   if ($('#editor').hidden || $('#dlg').open || $('#editor').dataset.vitrine === '1') return;
   const tag = ev.target.tagName;
@@ -1007,6 +1067,8 @@ window.addEventListener('keydown', (ev) => {
   if (mod && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); tocar('refazer'); return; }
   if (mod && ev.key.toLowerCase() === 'd') { ev.preventDefault(); duplicar(); return; }
   const passeio = view3d?.getMode() === 'passeio' && viewMode !== '2d';
+  // carregando um móvel no Passeio, R, Delete e as setas pertencem ao móvel na mira, não a uma seleção antiga
+  if (passeio && view3d?.carryAtivo?.()) return;
   const it = selected();
   if (ev.key === 'Escape') { select(null); inspMobile = false; atualizarLayout(); return; }
   if (!it) return;
@@ -1015,7 +1077,10 @@ window.addEventListener('keydown', (ev) => {
   if (!passeio && ev.key.startsWith('Arrow')) {
     ev.preventDefault();
     const p = ev.shiftKey ? 0.10 : 0.01;
-    const d = plan2d.screenDeltaToWorld(...{ ArrowLeft: [-p, 0], ArrowRight: [p, 0], ArrowUp: [0, -p], ArrowDown: [0, p] }[ev.key]);
+    const dir = { ArrowLeft: [-p, 0], ArrowRight: [p, 0], ArrowUp: [0, -p], ArrowDown: [0, p] }[ev.key];
+    // na planta, a direção segue a planta na tela; no 3D, segue a câmera (antes a seta seguia a planta mesmo no 3D)
+    const no3d = view3d?.eixoDaTela && (viewMode === '3d' || (viewMode === 'split' && ultimaVista === '3d'));
+    const d = no3d ? view3d.eixoDaTela(...dir) : plan2d.screenDeltaToWorld(...dir);
     live(() => { it.x = Math.round((it.x + d[0]) * 1000) / 1000; it.y = Math.round((it.y + d[1]) * 1000) / 1000; ajustarTeto(it); });
     clearTimeout(window.__nudge); window.__nudge = setTimeout(commit, 400);
   }
@@ -1060,6 +1125,35 @@ function acao(a) {
     });
   }
   if (a === 'sugestao') confirmar('Recomeçar com a sugestão?', 'Os móveis atuais serão substituídos pelo layout sugerido. Você pode desfazer depois.', 'Recomeçar', () => { edit((p) => { p.itens = itensSugeridos(p.tipologia); ajustarItensTeto(p); }); select(null); });
+  if (a === 'presets') {
+    const tipId = store.projeto.tipologia, ls = layoutsDe(tipId);
+    const zonas = [...new Set(modulosDe(tipId).map((m) => m.zona))];
+    const optZ = zonas.map((z) => `<option value="${z}">${esc(nomeDaZona(plan, z))}</option>`).join('');
+    const grupos = GRUPOS.map((g) => ({ g, l: ls.filter((x) => x.grupo === g.id) })).filter((x) => x.l.length);
+    abrirDialogo(`<h2>Presets prontos</h2>
+      <h3>Apartamento inteiro</h3>
+      <p>Abre como um projeto novo, com móveis, acabamentos e luzes já montados. O projeto atual continua salvo na tela inicial.</p>
+      ${grupos.map(({ g, l }) => `<div class="presets-lista"><span class="rot">${esc(g.nome)}</span>${l.map((x) => `<button class="preset-btn" data-preset-abrir="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.resumo || x.desc)}</small></button>`).join('')}</div>`).join('') || '<p class="dica">Ainda não há presets para esta planta.</p>'}
+      <h3>Só um cômodo</h3>
+      <p>Troca os móveis e os acabamentos de um cômodo (ou da sala com a cozinha) e deixa o resto como está. Dá para desfazer.</p>
+      <label>Cômodo <select data-mod-zona>${optZ}</select></label>
+      <div class="presets-lista" data-mod-lista></div>
+      <div class="acoes-row"><button class="btn" data-dlg-fechar>Fechar</button></div>`);
+    const dlg = $('#dlg');
+    dlg.querySelectorAll('[data-preset-abrir]').forEach((b) => b.addEventListener('click', () => {
+      salvarAgora(); criarProjeto(tipId, { layout: b.dataset.presetAbrir }); dlg.close(); tocar('boasvindas'); abrirEditor(true);
+    }));
+    const lista = () => {
+      const z = dlg.querySelector('[data-mod-zona]').value;
+      dlg.querySelector('[data-mod-lista]').innerHTML = modulosDe(tipId, z).map((m) => `<button class="preset-btn" data-mod="${esc(m.id)}"><b>${esc(m.nome)}</b><small>${esc(m.resumo)}</small></button>`).join('');
+      dlg.querySelectorAll('[data-mod]').forEach((b) => b.addEventListener('click', () => {
+        const m = moduloPorId[b.dataset.mod];
+        edit((p) => { aplicarModulo(plan, p, m, { novoItem, alturaTeto: (it) => Math.round((tetoY(plan, p.acab, it.x, it.y) - it.h) * 1000) / 1000 }); ajustarItensTeto(p); }, 'acab');
+        select(null); dlg.close(); tocar('pintar'); toast(`Preset aplicado: ${m.nome}.`);
+      }));
+    };
+    dlg.querySelector('[data-mod-zona]').addEventListener('change', lista); lista();
+  }
   if (a === 'limpar') confirmar('Remover todos os móveis?', 'O apartamento ficará vazio. Você pode desfazer depois.', 'Remover', () => { edit((p) => { p.itens = []; }); select(null); tocar('excluir'); });
   if (a === 'original') confirmar('Restaurar os acabamentos originais?', 'Pisos, paredes, rodapés, forros e luzes voltam ao que a construtora entrega. Você pode desfazer depois.', 'Restaurar', () => { edit((p) => { p.acab = ACAB_VAZIO(); ajustarItensTeto(p); }, 'acab'); tocar('pintar'); });
   if (a === 'medidas') dialogoMedidas();

@@ -5,13 +5,14 @@
 import { catalogoPorId } from './data/catalogo.js';
 import { rectCorners, convexOverlap, pointInPoly, wallInfo, wallPoint, localToPlan } from './geom.js';
 import { tetoY } from './tetoGeo.js';
+import { sobrepoe, apoioDe, ehFixado } from './apoio.js';
 
 const cat = (it) => catalogoPorId[it.tipo] || {};
-const TAPETES = new Set(['tapete', 'tapeteredondo', 'gabgiro', 'gabcirc', 'balanca']);
-export const ehTapete = (it) => TAPETES.has(it.tipo);
+const TAPETES = new Set(['tapete', 'tapeteredondo', 'gabgiro', 'gabcirc', 'balanca', 'tapetehigienico', 'mousepad']);
+export const ehTapete = (it) => TAPETES.has(it.tipo) || cat(it).modelo === 'tapete' || cat(it).modelo === 'tapeteRedondo';
 export const ehTeto = (it) => !!cat(it).teto;
 export const ehParede = (it) => !!cat(it).parede && !cat(it).teto;
-const MESAS = /^(jantar|redonda|mesaalta|mesaret|ilha)/;
+const MESAS = /^(jantar|redonda|mesaalta|mesaret|ilha|mesabanco|mesaesc|mesaredonda|mesaquadrada|mesaextensivel|mesabau|mesaparede|ofmesa|ofbancada|escrivaninha)/;
 const z1 = (it) => it.elev + it.h;
 const zOv = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
 const ang = (r) => ((Math.round(r) % 360) + 360) % 360;
@@ -59,20 +60,15 @@ function coberturaParede(plan, face, s, w, za, zb) {
   return cob / Math.max(w, 1e-6);
 }
 
-// O objeto está apoiado em algo (móvel ou peça da construtora) cujo tampo coincide com a base dele?
+// O objeto está apoiado em algo (móvel, nicho ou peça da construtora) cuja superfície coincide com a base dele?
+// Usa o perfil 3D de cada móvel (src/apoio.js): tampo, prateleira interna e fundo de nicho contam.
+// Peça presa em outra (webcam na borda do monitor, barra de luz): basta o centro cair sobre a caixa de um móvel
+// cujo topo coincide com a base dela; o perfil 3D da borda é fino demais para servir de superfície.
 function apoio(plan, it, itens) {
-  const c = [it.x, it.y];
-  for (const o of itens) {
-    if (o.uid === it.uid || ehTapete(o) || ehTeto(o)) continue;
-    if (Math.abs(z1(o) - it.elev) > 0.03) continue;
-    if (pointInPoly(c[0], c[1], rectCorners(o, -0.02))) return o;
-  }
-  for (const f of plan.fixos) {
-    if (f.oculto) continue;
-    if (Math.abs(f.h - it.elev) > 0.04) continue;
-    if (pointInPoly(c[0], c[1], rectCorners(f, -0.02))) return f;
-  }
-  return null;
+  const base = itens.filter((o) => !ehTapete(o) && !ehTeto(o));
+  if (apoioDe(plan, base, it, 0.03)) return true;
+  if (!ehFixado(it)) return false;
+  return base.some((o) => o.uid !== it.uid && Math.abs(z1(o) - it.elev) <= 0.03 && pointInPoly(it.x, it.y, rectCorners(o, -0.02)));
 }
 
 const comodoDe = (plan, x, y) => plan.rooms.find((r) => pointInPoly(x, y, r.poly)) || null;
@@ -120,6 +116,8 @@ export function problemas(plan, itens, acab, foco = null) {
       const cortina = it.tipo === 'cortina' || o.tipo === 'cortina';
       const ov = cortina ? convexOverlap(rectCorners(it, it.tipo === 'cortina' ? 0.06 : 0), rectCorners(o, o.tipo === 'cortina' ? 0.06 : 0)) : convexOverlap(A, P.get(o.uid));
       if (ov <= 0.003) continue;
+      // em cima, dentro de nicho ou embaixo de tampo: o perfil 3D diz se as partes sólidas se tocam
+      if (!cortina && !sobrepoe(it, o, 0.003, 0.01)) continue;
       // cortina pode passar atrás de móvel baixo sob a janela
       if (it.tipo === 'cortina' || o.tipo === 'cortina') {
         const outro = it.tipo === 'cortina' ? o : it;

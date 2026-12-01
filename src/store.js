@@ -2,6 +2,9 @@
 import { catalogoPorId } from './data/catalogo.js';
 import { tipologiaPorId } from './data/tipologias.js';
 import { ACAB_VAZIO } from './data/acabamentos.js';
+import { LAYOUTS } from './data/layouts.js';
+import { preparePlan } from './geom.js';
+import { tetoY } from './tetoGeo.js';
 
 const KEY_INDEX = 'pe.projetos.v1';
 const KEY_PROJ = (id) => `pe.projeto.v1.${id}`;
@@ -69,6 +72,23 @@ export function itensSugeridos(tipId) {
   return (SUGESTOES[tipId] || []).map(([cat, p]) => novoItem(cat, p));
 }
 
+// Presets de apartamento (src/data/layouts.js): móveis, acabamentos e peças da construtora de uma vez
+export const layoutsDe = (tipId) => LAYOUTS.filter((l) => l.tipologia === tipId);
+export const layoutPorId = (id) => LAYOUTS.find((l) => l.id === id) || null;
+const planos = {};
+export function montarLayout(id) {
+  const l = layoutPorId(id); if (!l) return null;
+  const acab = { ...ACAB_VAZIO(), ...JSON.parse(JSON.stringify(l.acab || {})) };
+  const plan = (planos[l.tipologia] ||= preparePlan(tipologiaPorId(l.tipologia)));
+  const itens = l.itens.map(([cat, p]) => {
+    const it = novoItem(cat, p);
+    // peças de teto encostam no forro escolhido pelo preset
+    if (catalogoPorId[cat].teto) it.elev = Math.round((tetoY(plan, acab, it.x, it.y) - it.h) * 1000) / 1000;
+    return it;
+  });
+  return { itens, acab, fix: JSON.parse(JSON.stringify(l.fix || {})) };
+}
+
 // ---------------------------------------------------------------- store
 const listeners = new Set();
 export const store = {
@@ -103,7 +123,7 @@ const snap = () => JSON.stringify({ itens: store.projeto.itens, acab: store.proj
 
 let baseline = null; // instantâneo antes de uma edição em andamento
 
-export function begin() { if (!baseline) baseline = snap(); }
+export function begin() { if (!baseline) { baseline = snap(); antesCache = null; } }
 export function commit() {
   if (!baseline) return;
   const now = snap();
@@ -118,10 +138,21 @@ export function commit() {
 }
 // Edição atômica: aplica fn e registra no histórico
 export function edit(fn, kind = 'itens') {
-  begin(); fn(store.projeto); emit(kind); commit();
+  begin(); fn(store.projeto); posEdicao(); emit(kind); commit();
 }
 // Alteração contínua (arrasto): sem histórico até commit()
-export function live(fn, kind = 'itens') { begin(); fn(store.projeto); emit(kind); }
+export function live(fn, kind = 'itens') { begin(); fn(store.projeto); posEdicao(); emit(kind); }
+
+// Depois de cada alteração, quem está apoiado acompanha o móvel de baixo e o objeto arrastado assenta
+// (src/apoio.js). O main registra a função com a planta atual; `antes` é o estado do início da edição
+// (num arrasto, o de quando a pessoa pegou o móvel).
+let reconciliador = null, antesCache = null; // antesCache: itens do início da edição em andamento (um por begin)
+export function setReconciliador(fn) { reconciliador = fn; }
+function posEdicao() {
+  if (!reconciliador || !baseline) return;
+  if (!antesCache) antesCache = JSON.parse(baseline).itens;
+  reconciliador(antesCache, store.projeto.itens);
+}
 
 function restore(s) {
   const o = JSON.parse(s);
@@ -229,13 +260,14 @@ export function abrirProjeto(id) {
   try { setProjeto(JSON.parse(raw)); return true; } catch { return false; }
 }
 
-export function criarProjeto(tipId, { sugestao = true, nome } = {}) {
+export function criarProjeto(tipId, { sugestao = true, nome, layout } = {}) {
   const t = tipologiaPorId(tipId);
   const n = listarProjetos().filter((p) => p.tipologia === tipId).length;
+  const L = layout ? montarLayout(layout) : null;
   const p = {
     formato: FORMATO, id: uid(), tipologia: tipId,
-    nome: nome || `Meu apartamento ${t.nome}${n ? ' ' + (n + 1) : ''}`,
-    itens: sugestao ? itensSugeridos(tipId) : [], paredes: {}, acab: ACAB_VAZIO(), fix: {}, usoV: 2,
+    nome: nome || (L ? `${layoutPorId(layout).nome} (${t.nome})` : `Meu apartamento ${t.nome}${n ? ' ' + (n + 1) : ''}`),
+    itens: L ? L.itens : sugestao ? itensSugeridos(tipId) : [], paredes: {}, acab: L ? L.acab : ACAB_VAZIO(), fix: L ? L.fix : {}, usoV: 2,
     criado: Date.now(), atualizado: Date.now(),
   };
   setProjeto(p); salvarAgora();

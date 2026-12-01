@@ -1,6 +1,7 @@
 // Verificações de uso: colisões, portas, janelas, faixas livres e circulação.
 import { rectCorners, convexOverlap, pointInPoly, localToPlan, rayPolys, bbox, wallSpanPoly, wallInfo } from './geom.js';
 import { catalogoPorId } from './data/catalogo.js';
+import { sobrepoe, encaixados } from './apoio.js';
 
 const FRENTE_FIXOS = { bancada: 0.80, tanque: 0.60 };
 const PASSAGEM = 0.60; // largura mínima de passagem considerada (m)
@@ -19,6 +20,11 @@ export function frontPoly(it, prof) {
   const hw = it.w / 2, hd = it.d / 2;
   return [[-hw, hd], [hw, hd], [hw, hd + prof], [-hw, hd + prof]].map(([x, y]) => localToPlan(it, x, y));
 }
+
+// A faixa à frente de uma mesa, escrivaninha ou penteadeira é o lugar da cadeira: assento ali não é obstáculo.
+const ASSENTO = /^(cadeira|banqueta|of(cadeira|mocho|sela|bola|ajoelhar)|puff|ofpuffbau)/;
+const MESA_CAT = new Set(['escmesa', 'trabalho', 'jantar']);
+const assentoDeMesa = (it) => { const c = catalogoPorId[it.tipo] || {}; return MESA_CAT.has(c.cat) || /^(penteadeira|peninsula|bancada(alta|susp|dobravel))/.test(it.tipo); };
 
 export function analisar(plan, itens) {
   const alertas = [];
@@ -48,7 +54,7 @@ export function analisar(plan, itens) {
     for (let j = i + 1; j < polys.length; j++) {
       const B = polys[j];
       if (livre(B.it) || zOverlap(A.z0, A.z1, B.z0, B.z1) <= 0.01) continue;
-      if (convexOverlap(A.poly, B.poly) > 0.012) {
+      if (convexOverlap(A.poly, B.poly) > 0.012 && sobrepoe(it, B.it, 0.012, 0.01)) {
         add('erro', it.uid, `${nomeCurto(it)} está sobreposto a ${nomeCurto(B.it).toLowerCase()}.`, A.poly);
         add('erro', B.it.uid, `${nomeCurto(B.it)} está sobreposto a ${nomeCurto(it).toLowerCase()}.`, B.poly);
       }
@@ -77,7 +83,7 @@ export function analisar(plan, itens) {
       const fp = frontPoly(it, c.frente);
       const bate = solidos.some((p) => p.z0 < 1 && convexOverlap(fp, p.poly) > 0.03)
         || plan.fixos.some((f) => f.h > 0.1 && convexOverlap(fp, f.poly) > 0.03)
-        || polys.some((B) => B !== A && !livre(B.it) && B.z0 < 1.0 && convexOverlap(fp, B.poly) > 0.03);
+        || polys.some((B) => B !== A && !livre(B.it) && B.z0 < 1.0 && !(assentoDeMesa(it) && ASSENTO.test(B.it.tipo)) && convexOverlap(fp, B.poly) > 0.03);
       if (bate) add('aviso', it.uid, `Pouco espaço à frente: ${nomeCurto(it).toLowerCase()} pede ${Math.round(c.frente * 100)} cm livres.`, fp);
     }
   }
@@ -101,7 +107,8 @@ export function distancias(plan, itens, it) {
   for (const f of plan.fixos) if (zOverlap(z0, z1, 0, Math.max(f.h, 0.02)) > 0) obst.push({ pts: f.poly, tipo: 'fixo' });
   for (const o of itens) {
     if (o.uid === it.uid || livre(o) || (livre(it))) continue;
-    if (zOverlap(z0, z1, o.elev, o.elev + o.h) > 0) obst.push({ pts: rectCorners(o), tipo: 'movel' });
+    // em cima, dentro ou embaixo dele (monitor no tampo, gaveteiro sob a mesa): não é obstáculo lateral
+    if (zOverlap(z0, z1, o.elev, o.elev + o.h) > 0 && !encaixados(it, o)) obst.push({ pts: rectCorners(o), tipo: 'movel' });
   }
   const hw = it.w / 2, hd = it.d / 2;
   const dirs = [[1, 0, hw, 0], [-1, 0, -hw, 0], [0, 1, 0, hd], [0, -1, 0, -hd]];
