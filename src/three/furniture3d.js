@@ -6,6 +6,7 @@ import { texTecido, texMadeira } from './textures.js';
 import { extra, adicionarPessoas } from './mobiliario.js';
 import { extraCasa } from './casa3d.js';
 import { cozsala3d } from './cozsala3d.js';
+import { escritorio } from './escritorio3d.js';
 
 export { mat };
 
@@ -461,7 +462,7 @@ const builders = {
 };
 
 // Construtores novos (mobiliario.js) substituem os antigos de mesmo nome.
-const todos = { ...builders, ...extra, ...extraCasa, ...cozsala3d };
+const todos = { ...builders, ...extra, ...extraCasa, ...cozsala3d, ...escritorio };
 export const MODELOS_3D = new Set(Object.keys(todos));
 
 export function buildFurniture(it, catalogo) {

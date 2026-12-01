@@ -7,6 +7,8 @@ import { ITENS_COZSALA, CATEGORIAS_COZSALA } from './catalogo-cozsala.js';
 
 import { CATALOGO_CASA, CATEGORIAS_CASA } from './catalogo-casa.js';
 
+import { CATALOGO_ESCRITORIO, CATEGORIAS_ESCRITORIO } from './catalogo-escritorio.js';
+
 export const CORES = {
   tecido: [
     ['#6f6a64', 'Grafite'], ['#c9bfae', 'Linho'], ['#7d8461', 'Oliva'],
@@ -28,6 +30,7 @@ export const CATEGORIAS = [
   { id: 'banheiro', nome: 'Banheiro' },
   { id: 'servico', nome: 'Serviço' },
   { id: 'trabalho', nome: 'Trabalho' },
+  ...CATEGORIAS_ESCRITORIO,
   { id: 'luz', nome: 'Iluminação' },
   { id: 'deco', nome: 'Decoração' },
   { id: 'escala', nome: 'Medidas e escala' },
@@ -213,6 +216,7 @@ export const CATALOGO = [
   I('gabcubo', 'escala', 'Cubo de 1 m (volume)', 1.00, 1.00, 1.00, 'gabarito', { livre: true, cor: '#d89a2a', cfg: { k: 'cubo' } }),
   // ------------------------------------------------------------------ Meus móveis
   I('caixa', 'meu', 'Móvel sob medida', 1.00, 0.50, 0.80, 'caixa', { cor: '#c9a77c', paleta: 'madeira', personalizado: true }),
+  ...CATALOGO_ESCRITORIO,
 ];
 // ampliação de cozinha, sala e jantar (arquivo próprio); "Meus móveis" continua por último
 CATALOGO.splice(CATALOGO.findIndex((c) => c.cat === 'meu'), 0, ...ITENS_COZSALA);
