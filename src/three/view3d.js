@@ -6,6 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { wallInfo, wallPoint, rectCorners, pointInPoly, rad, deg, bbox, rayPolys, bordasComodo, roomAt, polyCentroid } from '../geom.js';
 import { catalogoPorId } from '../data/catalogo.js';
 import { buildFurniture, mat } from './furniture3d.js';
+import { materialFolha, decorarFolha, macanetaMesh } from './portas3d.js';
 import { buildFixture, vidro } from './fixos3d.js';
 import { opcoesDe, abDe, abDeAbertura } from '../data/fixos.js';
 import { texCeu, texAcab } from './textures.js';
@@ -289,7 +290,7 @@ export function createView3D(container, opts = {}) {
       const vt = boxWall(w, o.s0 - 0.02, o.s1 + 0.02, o.altura, o.altura + 0.04, mat('laca', '#f4f2ee'), w.t + 0.02); if (vt) g.add(vt);
       const so = boxWall(w, o.s0, o.s1, 0, 0.006, mat('granito'), w.t); if (so) g.add(so);
       const larg = o.largura - 0.03;
-      const folha = new THREE.Mesh(new THREE.BoxGeometry(larg, o.altura - 0.01, 0.035), o.entrada ? mat('madeira', ab.folha) : mat('laca', ab.folha));
+      const folha = new THREE.Mesh(new THREE.BoxGeometry(larg, o.altura - 0.01, 0.035), materialFolha(ab, o.entrada));
       const dir = [o.open[0] - o.hinge[0], o.open[1] - o.hinge[1]];
       const L = Math.hypot(...dir), ux = dir[0] / L, uy = dir[1] / L;
       const cx = o.hinge[0] + ux * (larg / 2 + 0.02);
@@ -297,9 +298,12 @@ export function createView3D(container, opts = {}) {
       folha.position.set(cx + (o.dobradica === 'a' ? wi.ux : -wi.ux) * 0.02, (o.altura - 0.01) / 2, cy + (o.dobradica === 'a' ? wi.uy : -wi.uy) * 0.02);
       folha.rotation.y = -Math.atan2(uy, ux);
       folha.castShadow = true; folha.receiveShadow = true; g.add(folha);
-      const mac = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.02), new THREE.MeshStandardMaterial({ color: ab.macaneta, roughness: 0.25, metalness: 0.85 }));
-      mac.position.set(folha.position.x + ux * (larg / 2 - 0.08), 1.05, folha.position.z + uy * (larg / 2 - 0.08));
-      mac.position.x += -uy * 0.03 * (o.abre || 1); mac.rotation.y = folha.rotation.y; g.add(mac);
+      decorarFolha(folha, larg, o.altura - 0.01, ab);
+      if (ab.macTipo !== 'sem') {
+        const mac = macanetaMesh(ab.macTipo, ab.macaneta);
+        mac.position.set(folha.position.x + ux * (larg / 2 - 0.08), ab.macTipo === 'barra' ? 1.1 : 1.05, folha.position.z + uy * (larg / 2 - 0.08));
+        mac.position.x += -uy * 0.03 * (o.abre || 1); mac.rotation.y = folha.rotation.y; g.add(mac);
+      }
     } else if (o.correr) {
       const so = boxWall(w, o.s0, o.s1, 0, 0.006, mat('granito'), w.t); if (so) g.add(so);
       const meio = (o.s0 + o.s1) / 2;
@@ -629,7 +633,7 @@ export function createView3D(container, opts = {}) {
 
   // ------------------------------------------------------------ móveis
   const anims = [];
-  const sigItem = (it) => [it.tipo, it.w, it.d, it.h, it.cor, it.cor2].join('|');
+  const sigItem = (it) => [it.tipo, it.w, it.d, it.h, it.cor, it.cor2, it.mat, it.mat2, it.pux, it.puxCor, it.frente, it.gav, it.gavInt, it.tampa, it.tampo].join('|');
   function aplicarTetoItem(it) {
     const c = catalogoPorId[it.tipo];
     if (c?.teto) it.elev = Math.round((tetoY(plan, acab(), it.x, it.y) - it.h) * 1000) / 1000;
@@ -1733,6 +1737,7 @@ export function createView3D(container, opts = {}) {
       autoFit = false; animarCamera(alvo.clone().add(off), alvo);
     },
     syncEstados, estadosDoItem,
+    recursosDoItem(uid) { return meshPorUid.get(uid)?.userData.recursos || null; },
     carregar, carregarFixo, posicionarFixos, cancelarCarry, confirmarCarry, girarCarry, alturaCarry, carryAtivo: () => carry.ativo, miraUid: () => mira.uid, miraInfo: () => mira.info,
     refreshLuz() { if (!plan) return; aplicarEmissivos(); atualizarPool(); atualizarPontos(); },
     setMode(m) { if (m === mode) return; if (m !== 'passeio') cancelarCarry(); mode = m; walk.keys.clear(); aplicarModo(); opts.onMode?.(m); },

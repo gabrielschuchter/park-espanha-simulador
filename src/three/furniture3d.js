@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mat, rbox, add, B, cyl, pernas, lampMat, disco } from './helpers3d.js';
 import { texTecido, texMadeira } from './textures.js';
 import { extra, adicionarPessoas } from './mobiliario.js';
+import { abrirContexto, fecharContexto, aplicarMateriais } from './acab-moveis.js';
 
 export { mat };
 
@@ -464,7 +465,9 @@ const todos = { ...builders, ...extra };
 export function buildFurniture(it, catalogo) {
   const g = new THREE.Group();
   const c = catalogo || {};
-  (todos[c.modelo] || todos.caixa)(g, it, c);
+  abrirContexto(it);
+  try { (todos[c.modelo] || todos.caixa)(g, it, c); } finally { g.userData.recursos = fecharContexto(); }
+  aplicarMateriais(g, it);
   adicionarPessoas(g, it, c);
   return g;
 }
