@@ -793,6 +793,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .vit-tit { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; border-radius: 999px; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--line-2); box-shadow: 0 6px 22px rgba(0,0,0,.18); }
 .vit-tit h2 { margin: 0; font-size: 16px; }
 .vit-escopo { max-width: 200px; }
+.vit-modo { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); }
+.vit-modo button { min-height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 650; color: var(--ink-2); }
+.vit-modo button[aria-selected="true"] { background: var(--sel); color: #fff; }
+.vit-card-p { width: 132px; }
+.vit-card-p .vit-nome { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.vit-vazio { margin: 0; padding: 10px 12px; font-size: 13px; color: var(--muted); align-self: center; }
 .vit-acoes { display: flex; gap: 8px; }
 .vit-acoes .btn, .vit-volta .btn { min-height: 42px; box-shadow: 0 6px 22px rgba(0,0,0,.18); }
 .vit-opc { position: absolute; top: 56px; left: 0; width: min(340px, calc(100vw - 24px)); z-index: 2; }
@@ -801,7 +807,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .vit-info p { margin: 4px 0 0; color: var(--ink-2); line-height: 1.45; }
 .vit-info .vit-res { color: var(--muted); font-size: 12.5px; }
 .vit-info.calc { opacity: .55; }
-.vit-info.calc::after { content: 'Montando o estilo…'; display: block; margin-top: 6px; font-size: 12px; color: var(--sel); font-weight: 600; }
+.vit-info.calc::after { content: 'Montando…'; display: block; margin-top: 6px; font-size: 12px; color: var(--sel); font-weight: 600; }
 .vit-baixo { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 20px; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--line-2); box-shadow: 0 8px 26px rgba(0,0,0,.22); min-width: 0; }
 .vit-lista { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; flex: 1; min-width: 0; padding: 2px; }
 .vit-lista::-webkit-scrollbar { display: none; }
@@ -821,7 +827,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .vitrine[data-caminhando="1"] .vit-volta { display: flex; }
 @media (max-width: 860px) {
   .vit-topo { gap: 6px; }
-  .vit-tit { flex: 1 1 100%; padding-left: 12px; }
+  .vit-tit { flex: 1 1 100%; padding-left: 12px; flex-wrap: wrap; }
   .vit-tit h2 { font-size: 15px; }
   .vit-escopo { flex: 1; max-width: none; }
   .vit-acoes { flex: 1 1 100%; }

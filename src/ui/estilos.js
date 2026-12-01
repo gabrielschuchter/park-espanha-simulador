@@ -1,18 +1,40 @@
-// Vitrine de estilos: a vista vai para a maquete e cada estilo aparece aplicado de verdade, ao vivo.
-// Nada entra no histórico enquanto a pessoa compara; "Usar este estilo" vira uma edição só (desfazer volta tudo)
-// e "Cancelar" devolve o apartamento como estava. Cada resultado é calculado uma vez e guardado.
+// Vitrine de estilos e presets: a vista vai para a maquete e cada estilo ou preset aparece aplicado de verdade, ao vivo.
+// Duas abas na mesma tela: Estilos (decoração sobre o que já existe) e Presets (apartamento inteiro ou um cômodo
+// prontos, aplicados no projeto aberto). Nada entra no histórico enquanto a pessoa compara; "Usar" vira uma edição
+// só (desfazer volta tudo) e "Cancelar" devolve o apartamento como estava. Cada resultado é calculado uma vez.
 import { TEMAS } from '../data/estilos.js';
 import { estilizar, trabalhosDoTema, kindDoComodo, NOME_KIND } from '../presets.js';
+import { presetsDoEscopo, zonasComPreset, nomeZona, aplicarPresetNoProjeto, resumoDoPreset, comodoDaZona, zonaDoEscopo, ESCOPO_TODO } from '../presets-projeto.js';
+import { temObra } from '../obra.js';
 import { store, previewIniciar, previewMostrar, previewConfirmar, previewCancelar, previewAtivo } from '../store.js';
 import { $, esc, toast, frame } from './util.js';
 import { tocar } from '../audio.js';
 
 let host = null, ctx = null;
-let estado = null; // { base (json), escopo: 'todo'|roomId, sel: temaId|null, opc, cache: Map, caminhando, periodo0, modo0 }
+let estado = null; // { base (json), modo: 'estilos'|'presets', escopo: 'todo'|roomId (estilos) ou zona (presets), sel: id|null, opc, cache: Map, caminhando, periodo0, modo0 }
 const OPC0 = { acab: true, moveis: true, aberturas: true, base: 'meus' };
 
 const pal = (t) => [t.pal.w, t.pal.t, t.pal.m, t.pal.a, t.pal.g];
-const chaveDe = (temaId) => `${temaId}|${estado.escopo}|${estado.opc.acab ? 1 : 0}${estado.opc.moveis ? 1 : 0}${estado.opc.aberturas ? 1 : 0}${estado.opc.base}`;
+const emPresets = () => estado.modo === 'presets';
+const listaPresets = () => presetsDoEscopo(store.projeto.tipologia, estado.escopo);
+const presetAtual = () => (estado.sel ? listaPresets().find((p) => p.id === estado.sel) : null);
+// cores de parede do preset, para o cartão (até 5, sem repetir)
+function coresDoPreset(acab) {
+  const cores = [];
+  for (const g of [acab?.parede, acab?.destaque]) for (const v of Object.values(g || {})) if (v?.t === 'tinta' && v.cor && !cores.includes(v.cor)) cores.push(v.cor);
+  return cores.slice(0, 5);
+}
+const chaveDe = (temaId) => `${estado.modo}|${temaId}|${estado.escopo}|${estado.opc.acab ? 1 : 0}${estado.opc.moveis ? 1 : 0}${estado.opc.aberturas ? 1 : 0}${estado.opc.base}`;
+
+function calcularPreset(p) {
+  const k = chaveDe(p.id);
+  if (estado.cache.has(k)) return estado.cache.get(k);
+  const proj = JSON.parse(estado.base);
+  const rel = aplicarPresetNoProjeto(ctx.getPlan(), proj, p.tipo, p.id);
+  const r = { json: JSON.stringify({ itens: proj.itens, acab: proj.acab, fix: proj.fix }), rel };
+  estado.cache.set(k, r);
+  return r;
+}
 
 function calcular(tema) {
   const k = chaveDe(tema.id);
@@ -47,38 +69,83 @@ async function mostrar(temaId) {
   estado.sel = temaId;
   render();
   if (!temaId) { previewMostrar(estado.base); ctx.setPeriodo?.(estado.periodo0); return; }
-  const tema = TEMAS.find((t) => t.id === temaId);
+  const modo = estado.modo, escopo = estado.escopo;
+  const tema = emPresets() ? presetAtual() : TEMAS.find((t) => t.id === temaId);
   const info = host.querySelector('.vit-info');
   if (!estado.cache.has(chaveDe(temaId))) { info.classList.add('calc'); await frame(); await frame(); }
-  const r = calcular(tema);
+  if (!estado || estado.modo !== modo || estado.escopo !== escopo || estado.sel !== temaId) return; // a pessoa já escolheu outro
+  const r = emPresets() ? calcularPreset(tema) : calcular(tema);
   info.classList.remove('calc');
-  if (!r) { toast('Esse estilo não tem versão para este cômodo.'); return; }
+  if (!r) { toast(emPresets() ? 'Esse preset não pôde ser aplicado aqui.' : 'Esse estilo não tem versão para este cômodo.'); return; }
   previewMostrar(r.json);
-  if (estado.escopo === 'todo') ctx.setPeriodo?.(tema.periodo);
+  if (!emPresets() && estado.escopo === 'todo') ctx.setPeriodo?.(tema.periodo);
   render();
 }
 
 function render() {
   if (!host) return;
   const plan = ctx.getPlan();
+  const pre = emPresets();
+  host.dataset.modo = estado.modo;
+  host.querySelectorAll('[data-vm]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.vm === estado.modo)));
   const rooms = plan.rooms.filter((r) => r.id !== 'circ');
-  const tema = TEMAS.find((t) => t.id === estado.sel);
-  const kind = estado.escopo === 'todo' ? null : kindDoComodo(rooms.find((r) => r.id === estado.escopo));
-  const spec = tema && kind ? (Array.isArray(tema[kind]) ? tema[kind][0] : tema[kind]) : null;
-  const r = tema ? estado.cache.get(chaveDe(tema.id)) : null;
-  host.querySelector('.vit-escopo').innerHTML = `<option value="todo"${estado.escopo === 'todo' ? ' selected' : ''}>Apartamento inteiro</option>${rooms.map((q) => `<option value="${q.id}"${estado.escopo === q.id ? ' selected' : ''}>${esc(q.nome)}</option>`).join('')}`;
-  host.querySelector('.vit-info').innerHTML = tema
-    ? `<b>${esc(spec?.nome || tema.nome)}</b><p>${esc(spec?.desc || tema.desc)}</p><p class="vit-res">${esc(resumo(r?.rel))}</p>`
-    : `<b>Como está agora</b><p>${estado.escopo === 'todo' ? 'Seu apartamento, sem estilo aplicado.' : `${esc(NOME_KIND[kind] || '')}: como está agora.`} Escolha um estilo abaixo para ver aplicado na maquete.</p>`;
-  host.querySelector('.vit-lista').innerHTML = `<button class="vit-card ${!estado.sel ? 'on' : ''}" data-tema=""><span class="vit-pal vit-orig"></span><span class="vit-nome">Como está</span></button>`
-    + TEMAS.map((t) => `<button class="vit-card ${estado.sel === t.id ? 'on' : ''}" data-tema="${t.id}" title="${esc(t.frase)}"><span class="vit-pal">${pal(t).map((c) => `<i style="background:${c}"></i>`).join('')}</span><span class="vit-nome">${esc(t.curto)}</span></button>`).join('');
-  host.querySelector('[data-a=usar]').disabled = !estado.sel;
-  const opc = host.querySelector('.vit-opc');
-  opc.querySelectorAll('[data-o]').forEach((c) => { c.checked = !!estado.opc[c.dataset.o]; });
-  opc.querySelectorAll('[data-base]').forEach((b) => b.setAttribute('aria-checked', String(estado.opc.base === b.dataset.base)));
-  opc.querySelector('[data-o=aberturas]').closest('label').hidden = estado.escopo !== 'todo';
+  const opcoesEscopo = pre
+    ? zonasComPreset(store.projeto.tipologia).map((z) => [z, nomeZona(plan, z)])
+    : rooms.map((q) => [q.id, q.nome]);
+  host.querySelector('.vit-escopo').innerHTML = `<option value="todo"${estado.escopo === 'todo' ? ' selected' : ''}>Apartamento inteiro</option>${opcoesEscopo.map(([id, nome]) => `<option value="${esc(id)}"${estado.escopo === id ? ' selected' : ''}>${esc(nome)}</option>`).join('')}`;
+  const info = host.querySelector('.vit-info');
+  const lista = host.querySelector('.vit-lista');
+  host.querySelector('[data-a=opc]').hidden = pre;
+  if (pre) {
+    const itens = listaPresets();
+    const p = presetAtual();
+    const r = p ? estado.cache.get(chaveDe(p.id)) : null;
+    const obra = temObra(store.projeto.fix) && estado.escopo === 'todo' ? '<p class="vit-res">Seu projeto tem paredes alteradas na obra. Os presets foram conferidos na planta original: se algum móvel ficar torto, ajuste depois na planta.</p>' : '';
+    info.innerHTML = p
+      ? `<b>${esc(p.nome)}</b><p>${esc(p.desc || p.resumo)}</p><p class="vit-res">${esc(resumoDoPreset(r?.rel, p.tipo))}</p>${obra}`
+      : `<b>Como está agora</b><p>${estado.escopo === 'todo' ? 'Escolha um apartamento pronto' : 'Escolha um preset para este cômodo'} abaixo para ver aplicado na maquete. Nada muda até você tocar em “Usar este preset”, e dá para desfazer.</p>${obra}`;
+    lista.innerHTML = `<button class="vit-card ${!estado.sel ? 'on' : ''}" data-tema=""><span class="vit-pal vit-orig"></span><span class="vit-nome">Como está</span></button>`
+      + itens.map((x) => { const cs = coresDoPreset(x.acab); return `<button class="vit-card vit-card-p ${estado.sel === x.id ? 'on' : ''}" data-tema="${esc(x.id)}" title="${esc(x.resumo || x.desc)}"><span class="vit-pal${cs.length ? '' : ' vit-orig'}">${cs.map((c) => `<i style="background:${esc(c)}"></i>`).join('')}</span><span class="vit-nome">${esc(x.nome)}</span></button>`; }).join('')
+      + (itens.length ? '' : '<p class="vit-vazio">Ainda não há presets para este cômodo nesta planta.</p>');
+    host.querySelectorAll('[data-a=usar]').forEach((b) => { b.textContent = 'Usar este preset'; });
+  } else {
+    const tema = TEMAS.find((t) => t.id === estado.sel);
+    const kind = estado.escopo === 'todo' ? null : kindDoComodo(rooms.find((r) => r.id === estado.escopo));
+    const spec = tema && kind ? (Array.isArray(tema[kind]) ? tema[kind][0] : tema[kind]) : null;
+    const r = tema ? estado.cache.get(chaveDe(tema.id)) : null;
+    info.innerHTML = tema
+      ? `<b>${esc(spec?.nome || tema.nome)}</b><p>${esc(spec?.desc || tema.desc)}</p><p class="vit-res">${esc(resumo(r?.rel))}</p>`
+      : `<b>Como está agora</b><p>${estado.escopo === 'todo' ? 'Seu apartamento, sem estilo aplicado.' : `${esc(NOME_KIND[kind] || '')}: como está agora.`} Escolha um estilo abaixo para ver aplicado na maquete.</p>`;
+    lista.innerHTML = `<button class="vit-card ${!estado.sel ? 'on' : ''}" data-tema=""><span class="vit-pal vit-orig"></span><span class="vit-nome">Como está</span></button>`
+      + TEMAS.map((t) => `<button class="vit-card ${estado.sel === t.id ? 'on' : ''}" data-tema="${t.id}" title="${esc(t.frase)}"><span class="vit-pal">${pal(t).map((c) => `<i style="background:${c}"></i>`).join('')}</span><span class="vit-nome">${esc(t.curto)}</span></button>`).join('');
+    host.querySelectorAll('[data-a=usar]').forEach((b) => { b.textContent = 'Usar este estilo'; });
+    const opc = host.querySelector('.vit-opc');
+    opc.querySelectorAll('[data-o]').forEach((c) => { c.checked = !!estado.opc[c.dataset.o]; });
+    opc.querySelectorAll('[data-base]').forEach((b) => b.setAttribute('aria-checked', String(estado.opc.base === b.dataset.base)));
+    opc.querySelector('[data-o=aberturas]').closest('label').hidden = estado.escopo !== 'todo';
+  }
+  host.querySelectorAll('[data-a=usar]').forEach((b) => { b.disabled = !estado.sel; });
+  if (pre) host.querySelector('.vit-opc').hidden = true;
   host.dataset.caminhando = estado.caminhando ? '1' : '0';
   const on = host.querySelector('.vit-card.on'); on?.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+}
+
+// Troca de aba: o escopo acompanha (cômodo ↔ zona) e a pessoa volta ao projeto como estava
+function trocarModo(modo) {
+  if (!estado || estado.modo === modo) return;
+  const plan = ctx.getPlan();
+  let escopo = estado.escopo;
+  if (modo === 'presets') {
+    escopo = zonaDoEscopo(escopo);
+    if (escopo !== ESCOPO_TODO && !zonasComPreset(store.projeto.tipologia).includes(escopo)) escopo = ESCOPO_TODO;
+  } else if (escopo !== ESCOPO_TODO) {
+    escopo = comodoDaZona(escopo);
+    if (!plan.rooms.some((r) => r.id === escopo && r.id !== 'circ')) escopo = ESCOPO_TODO;
+  }
+  estado.modo = modo; estado.escopo = escopo; estado.sel = null;
+  previewMostrar(estado.base); ctx.setPeriodo?.(estado.periodo0);
+  ctx.maquete?.(escopo === ESCOPO_TODO ? null : (modo === 'presets' ? comodoDaZona(escopo) : escopo));
+  render();
 }
 
 export function iniciarEstilos(c) {
@@ -87,7 +154,9 @@ export function iniciarEstilos(c) {
   host.className = 'vitrine'; host.id = 'vitrine'; host.hidden = true;
   host.innerHTML = `
     <div class="vit-topo">
-      <div class="vit-tit"><h2>Estilos</h2><select class="campo campo-sm vit-escopo" aria-label="Onde aplicar"></select>
+      <div class="vit-tit"><h2>Estilos e presets</h2>
+        <div class="vit-modo" role="tablist" aria-label="O que aplicar"><button role="tab" data-vm="estilos">Estilos</button><button role="tab" data-vm="presets">Presets</button></div>
+        <select class="campo campo-sm vit-escopo" aria-label="Onde aplicar"></select>
         <button class="chip vit-bopc" data-a="opc" aria-haspopup="true" aria-expanded="false">Opções</button></div>
       <div class="vit-acoes"><button class="btn" data-a="cancelar">Cancelar</button><button class="btn btn-pri" data-a="usar">Usar este estilo</button></div>
       <div class="pop vit-opc" hidden>
@@ -107,9 +176,11 @@ export function iniciarEstilos(c) {
       <button class="icon-btn vit-seta" data-a="prox" aria-label="Próximo estilo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
       <button class="btn vit-andar" data-a="andar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM10 21l2-6 3 3v3M8 12l3-3 3 2 3 1M12 15l-2-4" /></svg><span>Caminhar dentro</span></button>
     </div>
-    <div class="vit-volta"><span>Vendo o estilo por dentro</span><button class="btn" data-a="voltar">Voltar à vitrine</button><button class="btn btn-pri" data-a="usar">Usar este estilo</button></div>`;
+    <div class="vit-volta"><span>Vendo por dentro</span><button class="btn" data-a="voltar">Voltar à vitrine</button><button class="btn btn-pri" data-a="usar">Usar este estilo</button></div>`;
   $('#editor').appendChild(host);
   host.addEventListener('click', async (ev) => {
+    const vm = ev.target.closest('[data-vm]');
+    if (vm) { tocar('clique'); trocarModo(vm.dataset.vm); return; }
     const card = ev.target.closest('[data-tema]');
     if (card) { tocar('clique'); mostrar(card.dataset.tema || null); return; }
     const b = ev.target.closest('[data-base]');
@@ -119,13 +190,13 @@ export function iniciarEstilos(c) {
     if (a === 'usar') fechar(true);
     if (a === 'opc') { const p = host.querySelector('.vit-opc'); p.hidden = !p.hidden; ev.target.closest('[data-a]').setAttribute('aria-expanded', String(!p.hidden)); }
     if (a === 'prox' || a === 'ant') passo(a === 'prox' ? 1 : -1);
-    if (a === 'andar') { estado.caminhando = true; render(); ctx.caminhar?.(estado.escopo === 'todo' ? null : estado.escopo); }
-    if (a === 'voltar') { estado.caminhando = false; render(); ctx.maquete?.(estado.escopo === 'todo' ? null : estado.escopo); }
+    if (a === 'andar') { estado.caminhando = true; render(); ctx.caminhar?.(salaDoEscopo()); }
+    if (a === 'voltar') { estado.caminhando = false; render(); ctx.maquete?.(salaDoEscopo()); }
   });
   host.addEventListener('change', (ev) => {
     if (ev.target.classList.contains('vit-escopo')) {
       estado.escopo = ev.target.value; tocar('clique');
-      ctx.maquete?.(estado.escopo === 'todo' ? null : estado.escopo);
+      ctx.maquete?.(estado.escopo === 'todo' ? null : (emPresets() ? comodoDaZona(estado.escopo) : estado.escopo));
       mostrar(estado.sel);
       return;
     }
@@ -137,21 +208,24 @@ export function iniciarEstilos(c) {
     if (!estado.caminhando && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) { ev.preventDefault(); ev.stopPropagation(); passo(ev.key === 'ArrowRight' ? 1 : -1); }
   }, true);
 }
+const salaDoEscopo = () => (estado.escopo === 'todo' ? null : emPresets() ? comodoDaZona(estado.escopo) : estado.escopo);
 function trocouOpcoes() { estado.cache.clear(); mostrar(estado.sel); }
 function passo(d) {
-  const ids = [null, ...TEMAS.map((t) => t.id)];
+  const ids = [null, ...(emPresets() ? listaPresets() : TEMAS).map((t) => t.id)];
   const i = ids.indexOf(estado.sel);
   mostrar(ids[(i + d + ids.length) % ids.length]);
 }
 
-export function abrir({ room = null, tema = null } = {}) {
+export function abrir({ room = null, tema = null, modo = 'estilos' } = {}) {
   if (!host || estaAberto()) return;
   ctx.aoAbrir?.();
   previewIniciar();
-  estado = { base: JSON.stringify({ itens: store.projeto.itens, acab: store.projeto.acab, fix: store.projeto.fix }), escopo: room || 'todo', sel: null, opc: { ...OPC0 }, cache: new Map(), caminhando: false, periodo0: ctx.getPeriodo?.() };
+  let escopo = room || ESCOPO_TODO;
+  if (modo === 'presets' && escopo !== ESCOPO_TODO) { escopo = zonaDoEscopo(escopo); if (!zonasComPreset(store.projeto.tipologia).includes(escopo)) escopo = ESCOPO_TODO; }
+  estado = { base: JSON.stringify({ itens: store.projeto.itens, acab: store.projeto.acab, fix: store.projeto.fix }), modo, escopo, sel: null, opc: { ...OPC0 }, cache: new Map(), caminhando: false, periodo0: ctx.getPeriodo?.() };
   host.hidden = false;
   document.getElementById('editor').dataset.vitrine = '1';
-  ctx.maquete?.(room);
+  ctx.maquete?.(escopo === ESCOPO_TODO ? null : modo === 'presets' ? comodoDaZona(escopo) : escopo);
   render();
   tocar('abrir');
   if (tema) mostrar(tema);
@@ -159,13 +233,14 @@ export function abrir({ room = null, tema = null } = {}) {
 
 export function fechar(usar) {
   if (!estaAberto()) return;
-  const tema = TEMAS.find((t) => t.id === estado.sel);
+  const tema = emPresets() ? presetAtual() : TEMAS.find((t) => t.id === estado.sel);
   host.hidden = true; host.querySelector('.vit-opc').hidden = true;
   document.getElementById('editor').dataset.vitrine = '0';
   if (usar && tema && previewAtivo()) {
     previewConfirmar();
     const r = estado.cache.get(chaveDe(tema.id));
-    toast(`${tema.nome}: ${resumo(r?.rel).replace(/\.$/, '')}.`, 'Desfazer', () => { ctx.desfazer?.(); tocar('clique'); });
+    const txt = emPresets() ? `Preset aplicado: ${tema.nome}.` : `${tema.nome}: ${resumo(r?.rel).replace(/\.$/, '')}.`;
+    toast(txt, 'Desfazer', () => { ctx.desfazer?.(); tocar('clique'); });
     tocar('encaixe');
   } else {
     previewCancelar();
