@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Galeria do catálogo ampliado</title>
+<style>
+  body { margin: 0; background: #ecebe7; font: 12px system-ui, sans-serif; color: #222; }
+  #grid { display: grid; grid-template-columns: repeat(4, 300px); gap: 6px; padding: 6px; }
+  .cel { position: relative; width: 300px; height: 240px; background: #f7f6f3; border-radius: 6px; overflow: hidden; }
+  .cel canvas { display: block; }
+  .cel .n { position: absolute; left: 6px; top: 4px; right: 6px; font-weight: 600; }
+  .cel .m { position: absolute; left: 6px; bottom: 4px; color: #555; }
+  .cel.ruim { outline: 3px solid #d33; }
+</style>
+</head>
+<body>
+<div id="grid"></div>
+<script type="module">
+// Uso: /tools/casa-galeria.html?cat=quarto&estado=0&pg=0 (cat=todos para tudo; estado=1 abre portas e gavetas)
+// Expõe window.__ok, window.__n (itens na seleção) e window.__relatorio (caixa 3D de cada item contra L × P × A).
+import * as THREE from 'three';
+import { CATALOGO_CASA } from '../src/data/catalogo-casa.js';
+import { catalogoPorId } from '../src/data/catalogo.js';
+import { buildFurniture } from '../src/three/furniture3d.js';
+import { aplicarEstado } from '../src/three/helpers3d.js';
+
+const q = new URLSearchParams(location.search);
+const cat = q.get('cat') || 'todos', estado = +(q.get('estado') || 0), pg = +(q.get('pg') || 0), por = +(q.get('por') || 12);
+const sel = CATALOGO_CASA.filter((c) => cat === 'todos' || c.cat === cat);
+window.__n = sel.length;
+const itens = sel.slice(pg * por, pg * por + por);
+const rel = [];
+const grid = document.getElementById('grid');
+for (const c of itens) {
+  const cel = document.createElement('div'); cel.className = 'cel';
+  cel.innerHTML = `<div class="n">${c.nome}</div><div class="m">${c.id} · ${Math.round(c.w * 100)} × ${Math.round(c.d * 100)} × ${Math.round(c.h * 100)} cm</div>`;
+  grid.appendChild(cel);
+  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  r.setSize(300, 240); r.shadowMap.enabled = true; cel.prepend(r.domElement);
+  const cena = new THREE.Scene(); cena.background = new THREE.Color('#f7f6f3');
+  cena.add(new THREE.HemisphereLight('#ffffff', '#b9b2a6', 1.6));
+  const sol = new THREE.DirectionalLight('#ffffff', 1.6); sol.position.set(2, 4, 3); cena.add(sol);
+  const it = { ...c, x: 0, y: 0, rot: 0, tipo: c.id, uid: c.id };
+  let g;
+  try { g = buildFurniture(it, catalogoPorId[c.id]); } catch (e) { rel.push({ id: c.id, erro: String(e) }); cel.classList.add('ruim'); continue; }
+  const caixa = new THREE.Box3().setFromObject(g), tam = caixa.getSize(new THREE.Vector3());
+  // Na planta vale a projeção: L e P do desenho não podem passar da medida do catálogo (até 10 cm de puxador,
+  // trilho de cortina ou pé de apoio). Na altura, como nos móveis originais, cabeceira, livros e objetos podem ficar
+  // acima de A; o limite é o pé-direito (2,62 m) para o que não é de teto.
+  const fora = [tam.x - c.w, tam.z - c.d, tam.y - c.h].map((v) => Math.round(v * 100) / 100);
+  const ruim = fora[0] > 0.10 || fora[1] > 0.10 || (!c.teto && (c.elev || 0) + caixa.max.y > 2.62) || caixa.min.y < -0.02 && !c.teto;
+  rel.push({ id: c.id, w: c.w, d: c.d, h: c.h, bx: +tam.x.toFixed(3), bz: +tam.z.toFixed(3), by: +tam.y.toFixed(3), fora, ruim, partes: g.userData.partes?.length || 0 });
+  if (ruim) cel.classList.add('ruim');
+  if (estado) aplicarEstado(g, { portas: 1, cad: 1, pes: 0 });
+  g.position.y = c.teto ? 0 : 0;
+  cena.add(g);
+  const chao = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshStandardMaterial({ color: '#dedbd4' })); chao.rotation.x = -Math.PI / 2; chao.position.y = -0.001; cena.add(chao);
+  const parede = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshStandardMaterial({ color: '#ebe8e2' })); parede.position.set(0, 1.5, -c.d / 2 - 0.002); cena.add(parede);
+  const b2 = new THREE.Box3().setFromObject(g), centro = b2.getCenter(new THREE.Vector3()), raio = Math.max(0.35, b2.getSize(new THREE.Vector3()).length() * 0.62);
+  const cam = new THREE.PerspectiveCamera(38, 300 / 240, 0.01, 30);
+  cam.position.set(centro.x + raio * 1.1, centro.y + raio * 0.75, centro.z + raio * 1.9); cam.lookAt(centro);
+  r.render(cena, cam);
+}
+window.__relatorio = rel;
+window.__ok = true;
+</script>
+</body>
+</html>
