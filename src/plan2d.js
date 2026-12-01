@@ -5,6 +5,7 @@ import { store, live, commit, select, edit } from './store.js';
 import { distancias } from './analysis.js';
 import { snapItem as snapShared } from './snap.js';
 import { pisoDe } from './data/acabamentos.js';
+import { simboloEscritorio } from './three/escritorio3d.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 // rótulos como na planta oficial
@@ -147,7 +148,7 @@ export function simboloItem(it) {
       const k = c.cfg?.k;
       return (k === 'giro' ? C(0, 0, Math.min(hw, hd), 'mv-gab') : R(-hw, -hd, w, d, 'mv-gab'));
     }
-    default: return R(-hw, -hd, w, d, 'mv-body', 0.01);
+    default: return simboloEscritorio(c, it, { R, Ln, C, f2 }) ?? R(-hw, -hd, w, d, 'mv-body', 0.01);
   }
 }
 
