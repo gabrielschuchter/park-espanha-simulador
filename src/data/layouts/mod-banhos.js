@@ -71,7 +71,7 @@ const ESTILOS = [
     itens: (a) => [a.espelho('espelholed'), a.armario('armariosobrevaso', { cor: '#c9bfae' }), a.toalha('toalheiro', { cor: '#d1a54a' }), a.chao('cestoroupa', { cor: '#c9a77c' })],
   },
   {
-    id: 'seguro', nome: 'Seguro, com piso antiderrapante', resumo: 'Piso cinza fosco, barras de apoio, banco no canto, cores claras e luz neutra',
+    id: 'seguro', nome: 'Seguro, com piso antiderrapante', resumo: 'Piso antiderrapante, cores claras, banquinho para sentar no banho e luz neutra',
     acab: (z) => ({ piso: { [z]: 'cer-banho' }, parede: { [z]: T('#e9e1d3') }, rodape: { [z]: 'branco7' }, luz: { [z]: { temp: 'neutra' } } }),
     itens: (a) => [a.espelho('espelholed'), a.armario('armariosobrevaso', { cor: '#f1efea' }), a.toalha('toalheiro'), a.chao('banquinho', { cor: '#f1efea' })],
   },

@@ -27,3 +27,13 @@ export function espelhar(itens, { eixoX, eixoY }) {
     return [id, q];
   });
 }
+
+// Cria uma variante de um preset já conferido: troca de modelo (`troca`), propriedades por modelo (`props`),
+// peças a tirar (`sem`, por id) e a pôr (`extra`), `ajuste(id, props)` para mexer em todas as peças, e acabamentos por cima dos do original (`acab`, por categoria).
+export function variante(base, o) {
+  const { troca = {}, props = {}, sem = [], extra = [], acab = {}, ajuste, ...meta } = o;
+  const itens = base.itens.filter(([id]) => !sem.includes(id)).map(([id, p]) => [troca[id] || id, ajuste ? ajuste(id, { ...p, ...(props[id] || {}) }) : { ...p, ...(props[id] || {}) }]);
+  const ac = { ...base.acab };
+  for (const [k, v] of Object.entries(acab)) ac[k] = { ...(base.acab?.[k] || {}), ...v };
+  return { ...base, ...meta, acab: ac, itens: [...itens, ...extra] };
+}
