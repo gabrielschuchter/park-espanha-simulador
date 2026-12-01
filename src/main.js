@@ -998,6 +998,10 @@ $('#btn-undo').addEventListener('click', () => { undo(); tocar('desfazer'); });
 $('#btn-redo').addEventListener('click', () => { redo(); tocar('refazer'); });
 
 // ======================================================================== teclado
+// lado a lado: as setas seguem a última vista em que o mouse ou o dedo tocou
+let ultimaVista = '2d';
+$('#plan-host')?.addEventListener('pointerdown', () => { ultimaVista = '2d'; }, { capture: true });
+$('#vista-3d')?.addEventListener('pointerdown', () => { ultimaVista = '3d'; }, { capture: true });
 window.addEventListener('keydown', (ev) => {
   if ($('#editor').hidden || $('#dlg').open || $('#editor').dataset.vitrine === '1') return;
   const tag = ev.target.tagName;
@@ -1007,6 +1011,8 @@ window.addEventListener('keydown', (ev) => {
   if (mod && ev.key.toLowerCase() === 'y') { ev.preventDefault(); redo(); tocar('refazer'); return; }
   if (mod && ev.key.toLowerCase() === 'd') { ev.preventDefault(); duplicar(); return; }
   const passeio = view3d?.getMode() === 'passeio' && viewMode !== '2d';
+  // carregando um móvel no Passeio, R, Delete e as setas pertencem ao móvel na mira, não a uma seleção antiga
+  if (passeio && view3d?.carryAtivo?.()) return;
   const it = selected();
   if (ev.key === 'Escape') { select(null); inspMobile = false; atualizarLayout(); return; }
   if (!it) return;
@@ -1015,7 +1021,10 @@ window.addEventListener('keydown', (ev) => {
   if (!passeio && ev.key.startsWith('Arrow')) {
     ev.preventDefault();
     const p = ev.shiftKey ? 0.10 : 0.01;
-    const d = plan2d.screenDeltaToWorld(...{ ArrowLeft: [-p, 0], ArrowRight: [p, 0], ArrowUp: [0, -p], ArrowDown: [0, p] }[ev.key]);
+    const dir = { ArrowLeft: [-p, 0], ArrowRight: [p, 0], ArrowUp: [0, -p], ArrowDown: [0, p] }[ev.key];
+    // na planta, a direção segue a planta na tela; no 3D, segue a câmera (antes a seta seguia a planta mesmo no 3D)
+    const no3d = view3d?.eixoDaTela && (viewMode === '3d' || (viewMode === 'split' && ultimaVista === '3d'));
+    const d = no3d ? view3d.eixoDaTela(...dir) : plan2d.screenDeltaToWorld(...dir);
     live(() => { it.x = Math.round((it.x + d[0]) * 1000) / 1000; it.y = Math.round((it.y + d[1]) * 1000) / 1000; ajustarTeto(it); });
     clearTimeout(window.__nudge); window.__nudge = setTimeout(commit, 400);
   }

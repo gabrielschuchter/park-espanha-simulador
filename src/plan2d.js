@@ -545,7 +545,8 @@ export function createPlan2D(host, opts = {}) {
       drag = { kind: 'pinch', d0: Math.hypot(a[0] - b[0], a[1] - b[1]), m0: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s0: view.s, tx0: view.tx, ty0: view.ty, pan: true };
       return;
     }
-    if (ferramenta === 'obra') { drag = { kind: 'pan', sx: p[0], sy: p[1], tx0: view.tx, ty0: view.ty, pan: true, moved: false }; return; }
+    // obra, botão do meio ou direito: desloca a planta (como no 3D). Antes o botão direito pegava e arrastava o móvel.
+    if (ferramenta === 'obra' || ev.button === 1 || ev.button === 2) { drag = { kind: 'pan', sx: p[0], sy: p[1], tx0: view.tx, ty0: view.ty, pan: true, moved: false, botao: ev.button }; return; }
     const hEl = ev.target.closest('.handle');
     const itEl = ev.target.closest('.item');
     const sel = store.projeto.itens.find((i) => i.uid === store.sel);
@@ -645,7 +646,7 @@ export function createPlan2D(host, opts = {}) {
       if (!drag.moved && ferramenta === 'obra') {
         const [wx, wy] = S2W(...rel(ev));
         opts.onObra?.({ tipo: ev.button === 2 ? 'cancel' : 'click', x: wx, y: wy, shift: ev.shiftKey || ev.altKey, toque: ev.pointerType !== 'mouse' });
-      } else if (!drag.moved) {
+      } else if (!drag.moved && !drag.botao) {
         const sup = ferramenta === 'paredes' || ferramenta === 'piso' || ferramenta === 'teto';
         const [wx, wy] = S2W(...rel(ev));
         const r = plan.rooms.find((q) => pointInPoly(wx, wy, q.poly));
@@ -670,9 +671,14 @@ export function createPlan2D(host, opts = {}) {
   svg.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     const [sx, sy] = rel(ev);
-    if (ev.ctrlKey || Math.abs(ev.deltaY) > 0) zoomAt(sx, sy, Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0018)));
+    // linhas (Firefox) e páginas em pixels; cada evento vale no máximo um passo de roda comum, para roda acelerada
+    // ou inércia do trackpad não multiplicarem o zoom de uma vez (um evento de 1200 px aproximava 3,9 vezes)
+    const dy = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 100 : 1);
+    const lim = ev.ctrlKey ? 12 : 120;
+    if (dy) zoomAt(sx, sy, Math.exp(-Math.max(-lim, Math.min(lim, dy)) * (ev.ctrlKey ? 0.01 : 0.0018)));
   }, { passive: false });
-  svg.addEventListener('contextmenu', (ev) => { if (ferramenta === 'obra') ev.preventDefault(); });
+  // o menu do navegador não tem uso na planta e atrapalhava o deslocar com o botão direito
+  svg.addEventListener('contextmenu', (ev) => ev.preventDefault());
   svg.addEventListener('dblclick', (ev) => { if (!ev.target.closest('.item')) fit(); });
 
   const ro = new ResizeObserver(() => { if (plan) { const keep = view.s; if (!host.dataset.fitted) { fit(); host.dataset.fitted = '1'; } else { void keep; aplicarView(); } } });
