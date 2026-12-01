@@ -5,6 +5,7 @@ import { mat, rbox, add, B, cyl, pernas, lampMat, disco } from './helpers3d.js';
 import { texTecido, texMadeira } from './textures.js';
 import { extra, adicionarPessoas } from './mobiliario.js';
 import { presets3d } from './presets3d.js';
+import { extraCasa } from './casa3d.js';
 
 export { mat };
 
@@ -460,7 +461,7 @@ const builders = {
 };
 
 // Construtores novos (mobiliario.js) substituem os antigos de mesmo nome.
-const todos = { ...builders, ...extra, ...presets3d };
+const todos = { ...builders, ...extra, ...extraCasa, ...presets3d };
 
 export function buildFurniture(it, catalogo) {
   const g = new THREE.Group();

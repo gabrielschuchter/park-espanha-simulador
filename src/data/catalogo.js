@@ -5,6 +5,7 @@
 // `teto`: fixado no forro (a altura acompanha o rebaixo do cômodo). `luz`: emite luz (tipo, intensidade, altura relativa).
 
 import { ITENS_PRESETS } from './catalogo-presets.js';
+import { CATALOGO_CASA, CATEGORIAS_CASA } from './catalogo-casa.js';
 
 export const CORES = {
   tecido: [
@@ -213,5 +214,9 @@ export const CATALOGO = [
   // ------------------------------------------------------------------ Meus móveis
   I('caixa', 'meu', 'Móvel sob medida', 1.00, 0.50, 0.80, 'caixa', { cor: '#c9a77c', paleta: 'madeira', personalizado: true }),
 ];
+
+// Catálogo ampliado (quarto, climatização, pet, banheiro, serviço, organização): src/data/catalogo-casa.js
+for (const c of CATEGORIAS_CASA) CATEGORIAS.splice(CATEGORIAS.findIndex((x) => x.id === c.antes), 0, { id: c.id, nome: c.nome });
+CATALOGO.push(...CATALOGO_CASA);
 
 export const catalogoPorId = Object.fromEntries(CATALOGO.map((c) => [c.id, c]));
