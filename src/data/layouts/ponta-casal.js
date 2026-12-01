@@ -58,7 +58,7 @@ export const pontaCasal = {
     ['aereoserv', { x: 5.875, y: 0.90, rot: 90 }],
     ['vassoureiro', { x: 2.875, y: 0.505, rot: 270 }],
     ['varal', { x: 4.30, y: 0.585, w: 1.15 }],
-    ['comedouropet', { x: 3.50, y: 0.88 }],
+    ['comedouropet', { x: 2.95, y: 1.38 }],
     ['tapetehigienico', { x: 2.97, y: 1.17 }],
     // ---- escritório (quarto 1): duas mesas na parede da esquerda, estante grande na da direita
     ['mesaesc140', { x: 0.35, y: 0.595, w: 1.19, d: 0.70, rot: 270, cor: '#c9a77c' }],

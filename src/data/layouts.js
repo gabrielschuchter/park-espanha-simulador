@@ -44,7 +44,7 @@ const INTEIROS = [
 const NOMES_RECORTES = {
   'meio-casal-escritorio/social': ['Sala com chaise e jantar com banco baú', 'Sofá retrátil, TV 55", cozinha com forno embutido e coifa, mesa encaixada no banco baú'],
   'meio-casal-escritorio/q1': ['Escritório duplo com estante grande', 'Duas mesas de 1,25 m lado a lado, cadeiras ergonômicas, estante de nichos e portas, cama do cachorro'],
-  'meio-casal-escritorio/q2': ['Suíte com cama baú queen', 'Cama baú queen, criados suspensos, arandelas e guarda-roupa de correr de 2,35 m'],
+  'meio-casal-escritorio/q2': ['Suíte com cama baú queen', 'Cama baú queen, criados suspensos, arandelas e guarda-roupa de correr de 2,20 m'],
   'meio-casal-escritorio/serv': ['Serviço com cantinho do cachorro', 'Máquina, aéreo, comedouro e tapete higiênico'],
   'meio-escritorio-hospedes/social': ['Sala com jantar para 2 e torre quente', 'Sofá de 2 lugares, TV 43", torre de forno, cooktop no canto e mesa de 2 lugares'],
   'meio-escritorio-hospedes/q1': ['Escritório com sofá-cama para visitas', 'Mesa de 1,20 m, computador completo, estante e sofá retrátil que abre como cama'],
@@ -61,7 +61,7 @@ const NOMES_RECORTES = {
   'ponta-escritorio-hospedes/social': ['Sala com mesa de jantar para 4', 'Sofá de 2 lugares, TV 55", torre quente e mesa de 4 lugares'],
   'ponta-escritorio-hospedes/serv': ['Varanda de serviço com cadeira e planta', 'Máquina, armário, vassoureiro, cadeira de varanda e planta'],
   'ponta-estudio-criativo/qa': ['Estúdio criativo com canto de leitura', 'Mesa de 1,40 m com dois monitores, estante grande, poltrona e luminária de piso'],
-  'ponta-estudio-criativo/qb': ['Quarto de casal com baú aos pés', 'Cama baú de casal, baú, guarda-roupa de correr e espelho'],
+  'ponta-estudio-criativo/qb': ['Quarto de casal com baú ao lado da cama', 'Cama baú de casal, baú, guarda-roupa de correr e espelho'],
   'ponta-estudio-criativo/social': ['Sala com sofá de 3 lugares e jantar para 2', 'Sofá de 3 lugares, TV 43", cozinha com indução e mesa de 2 lugares'],
   'ponta-estudio-criativo/serv': ['Serviço com cama do gato ou cachorro', 'Máquina, varal, vassoureiro, cama e comedouro do pet'],
   'pcd-casal-escritorio/social': ['Sala e cozinha com circulação ampla', 'Sofá de 2 lugares, cozinha em L e jantar com banco baú, com folga para cadeira de rodas'],
