@@ -10,7 +10,7 @@ export const meioCasal = {
   tipologia: 'meio',
   nome: 'Casal com cachorro e escritório duplo',
   resumo: 'Suíte com cama baú, escritório para dois, jantar com banco baú',
-  desc: 'Para um casal sem filhos com cachorro. A suíte fica com cama baú queen e guarda-roupa de correr de 2,35 m; o quarto do meio vira escritório para duas pessoas com mesas de 1,25 m, cadeiras ergonômicas, monitores e estante grande com nichos e portas; a sala vem decorada; a cozinha ganha forno embutido, cooktop, coifa e aéreos, e o jantar usa mesa encaixada num banco baú.',
+  desc: 'Para um casal sem filhos com cachorro. A suíte fica com cama baú queen e guarda-roupa de correr de 2,20 m; o quarto do meio vira escritório para duas pessoas com mesas de 1,25 m, cadeiras ergonômicas, monitores e estante grande com nichos e portas; a sala vem decorada; a cozinha ganha forno embutido, cooktop, coifa e aéreos, e o jantar usa mesa encaixada num banco baú.',
   acab: {
     piso: { sala: 'lam-claro', coz: 'cer-off', circ: 'lam-claro', q1: 'lam-claro', q2: 'lam-claro' },
     parede: { sala: T('#e9e1d3'), coz: T('#f1efeb'), circ: T('#e9e1d3'), q1: T('#f1efeb'), q2: T('#e9e1d3') },
@@ -82,7 +82,7 @@ export const meioCasal = {
     ['criadosusp', { x: 11.345, y: 0.375, cor: '#6e4a31' }],
     ['arandela', { x: 9.355, y: 0.26, elev: 1.10 }],
     ['arandela', { x: 11.345, y: 0.26, elev: 1.10 }],
-    ['grcorrer3', { x: 10.375, y: 2.975, w: 2.35, d: 0.55, rot: 180, cor: '#f1efea' }],
+    ['grcorrer3', { x: 10.45, y: 2.975, w: 2.20, d: 0.55, rot: 180, cor: '#f1efea' }],
     ['cortina', { x: 10.35, y: 0.26, w: 1.60, cor: '#c9bfae' }],
     ['arsplit', { x: 11.44, y: 1.20, rot: 90 }],
     ['ventteto', { x: 10.35, y: 1.19, cor: '#f1efea' }],

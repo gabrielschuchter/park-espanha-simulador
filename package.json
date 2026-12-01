@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build && node tools/postbuild.mjs", "preview": "vite preview" },
+  "scripts": { "dev": "vite", "build": "vite build && node tools/postbuild.mjs", "preview": "vite preview",
+    "check": "node tools/layouts-check.mjs && node tools/modulos-check.mjs && node tools/posicao-check.mjs" },
   "dependencies": { "three": "0.170.0" },
   "devDependencies": { "vite": "^5.4.0", "vite-plugin-singlefile": "^2.0.0" }
 }

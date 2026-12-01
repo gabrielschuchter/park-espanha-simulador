@@ -76,14 +76,14 @@ export const meioEscritorioHospedes = {
     ['criadosusp', { x: 11.345, y: 0.375, cor: '#c9a77c' }],
     ['arandela', { x: 9.355, y: 0.26, elev: 1.10 }],
     ['arandela', { x: 11.345, y: 0.26, elev: 1.10 }],
-    ['grcorrer3', { x: 10.375, y: 2.975, w: 2.35, d: 0.55, rot: 180, cor: '#c9a77c' }],
+    ['grcorrer3', { x: 10.45, y: 2.975, w: 2.20, d: 0.55, rot: 180, cor: '#c9a77c' }],
     ['cortina', { x: 10.35, y: 0.26, w: 1.40, cor: '#e8e3da' }],
     ['arsplit', { x: 11.44, y: 1.20, rot: 90 }],
     ['ventteto', { x: 10.35, y: 1.19, cor: '#c9a77c' }],
     ['tapete', { x: 10.35, y: 1.55, w: 2.00, d: 1.30, cor: '#c9bfae' }],
     ['quadro', { x: 9.165, y: 1.40, rot: 270, cor: '#7d8461' }],
     ['espelho', { x: 8.895, y: 2.365, w: 0.45 }],
-    ['cestoroupa', { x: 8.95, y: 3.05, cor: '#c9a77c' }],
+    ['cestoroupa', { x: 9.15, y: 3.10, cor: '#c9a77c' }],
   ],
 };
 
@@ -95,7 +95,7 @@ export const meioBancadaContinua = {
   tipologia: 'meio',
   nome: 'Bancada contínua para dois',
   resumo: 'Bancada de parede a parede para dois, suíte, jantar com banco',
-  desc: 'O quarto 1 tem uma bancada contínua de 2,75 m, de parede a parede, para duas pessoas lado a lado, com prateleiras, aéreo e impressora, e duas estantes na parede oposta. A suíte tem cama baú casal, criados com abajur e guarda-roupa de abrir de 2,35 m; a sala tem sofá de 3 lugares e cama do cachorro, e a cozinha tem cooktop de indução, forno embutido e mesa encostada com banco.',
+  desc: 'O quarto 1 tem uma bancada contínua de 2,75 m, de parede a parede, para duas pessoas lado a lado, com prateleiras, aéreo e impressora, e duas estantes na parede oposta. A suíte tem cama baú casal, criados com abajur e guarda-roupa de abrir de 2,20 m; a sala tem sofá de 3 lugares e cama do cachorro, e a cozinha tem cooktop de indução, forno embutido e mesa encostada com banco.',
   acab: {
     piso: { sala: 'lam-nogueira', coz: 'cer-cinza', circ: 'lam-nogueira', q1: 'lam-nogueira', q2: 'lam-nogueira' },
     parede: { sala: T('#efebe4'), coz: T('#f1efeb'), circ: T('#efebe4'), q1: T('#efebe4'), q2: T('#e6e2da') },
@@ -168,14 +168,14 @@ export const meioBancadaContinua = {
     ['criado', { x: 11.295, y: 0.40, cor: '#6e4a31' }],
     ['abajur', { x: 9.405, y: 0.42, elev: 0.55, cor: '#e8e3da' }],
     ['abajur', { x: 11.295, y: 0.42, elev: 0.55, cor: '#e8e3da' }],
-    ['grabrir6', { x: 10.375, y: 2.975, w: 2.35, d: 0.55, rot: 180, cor: '#f1efea' }],
+    ['grabrir6', { x: 10.45, y: 2.975, w: 2.20, d: 0.55, rot: 180, cor: '#f1efea' }],
     ['cortina', { x: 10.35, y: 0.26, w: 1.40, cor: '#c9bfae' }],
     ['arsplit', { x: 11.44, y: 1.20, rot: 90 }],
     ['ventteto', { x: 10.35, y: 1.14, cor: '#f1efea' }],
     ['tapete', { x: 10.35, y: 1.50, w: 1.80, d: 1.20, cor: '#6f6a64' }],
     ['quadrotrio', { x: 9.165, y: 1.40, rot: 270, elev: 1.30, cor: '#9aa29a' }],
     ['espelho', { x: 8.895, y: 2.365, w: 0.45 }],
-    ['cestoroupa', { x: 8.95, y: 3.05 }],
+    ['cestoroupa', { x: 9.15, y: 3.10 }],
   ],
 };
 
@@ -267,13 +267,13 @@ export const pontaEscritorioHospedes = {
 
 // ======================================================================== PONTA: estúdio criativo
 // Quarto 1 para criar conteúdo ou estudar: mesa de 1,55 m com dois monitores, estante de nichos e portas, poltrona
-// de leitura com luminária de piso; suíte com cama de lado e baú aos pés; sala com sofá de 3 e cozinha com mesa para 2.
+// de leitura com luminária de piso; suíte com cama de lado e baú ao lado da cama; sala com sofá de 3 e cozinha com mesa para 2.
 export const pontaEstudioCriativo = {
   id: 'ponta-estudio-criativo',
   tipologia: 'ponta',
   nome: 'Estúdio criativo e canto de leitura',
   resumo: 'Estúdio com dois monitores e leitura, suíte, cachorro',
-  desc: 'O quarto 1 vira estúdio para criar conteúdo ou estudar, com mesa de 1,55 m, dois monitores, estante de nichos com portas e poltrona de leitura com luminária de piso. A suíte tem cama baú casal de lado, baú aos pés e guarda-roupa de correr; a sala tem sofá de 3 lugares e rack de cozinha junto à mureta, a varanda tem varal e o canto do cachorro, e a cozinha tem forno embutido, cooktop de indução e mesa para 2.',
+  desc: 'O quarto 1 vira estúdio para criar conteúdo ou estudar, com mesa de 1,55 m, dois monitores, estante de nichos com portas e poltrona de leitura com luminária de piso. A suíte tem cama baú casal de lado, baú ao lado da cama e guarda-roupa de correr; a sala tem sofá de 3 lugares e rack de cozinha junto à mureta, a varanda tem varal e o canto do cachorro, e a cozinha tem forno embutido, cooktop de indução e mesa para 2.',
   acab: {
     piso: { sala: 'lam-nogueira', coz: 'cer-cinza', circ: 'lam-nogueira', qa: 'lam-nogueira', qb: 'lam-nogueira' },
     parede: { sala: T('#efebe4'), coz: T('#f1efeb'), circ: T('#efebe4'), qa: T('#e6e2da'), qb: T('#efebe4') },
@@ -309,7 +309,7 @@ export const pontaEstudioCriativo = {
     ['arandela', { x: 3.44, y: 4.25, rot: 90, elev: 1.10 }],
     ['arandela', { x: 3.44, y: 6.05, rot: 90, elev: 1.10 }],
     ['quadrogrande', { x: 3.48, y: 5.16, rot: 90, elev: 1.25, cor: '#b46a4c' }],
-    ['bau', { x: 1.375, y: 5.16, rot: 90, cor: '#6f6a64' }],
+    ['bau', { x: 2.50, y: 4.11, rot: 0, cor: '#6f6a64' }],
     ['grcorrer3', { x: 2.40, y: 6.725, w: 2.20, d: 0.55, rot: 180, cor: '#6e4a31' }],
     ['cortina', { x: 1.16, y: 5.90, w: 1.30, rot: 270, cor: '#c9bfae' }],
     ['arsplit', { x: 2.70, y: 3.96, rot: 0 }],
