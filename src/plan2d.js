@@ -8,6 +8,7 @@ import { pisoDe } from './data/acabamentos.js';
 import { ALIAS_2D, SIMBOLOS_COZSALA } from './simbolos-cozsala.js';
 import { simboloEscritorio } from './three/escritorio3d.js';
 import { simboloLar } from './three/lar3d.js';
+import { vaosFechamento, fechDe } from './data/fechamento.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 // rótulos como na planta oficial
@@ -303,6 +304,12 @@ export function createPlan2D(host, opts = {}) {
     for (const f of plan.fixos) {
       if (f.oculto) continue;
       h += `<g transform="translate(${f2(f.x)} ${f2(f.y)}) rotate(${f.rot || 0})" class="fixo${f.movido ? ' movido' : ''}" data-fix="${f.id}">${simboloFixo(f)}</g>`;
+    }
+    // fechamento escolhido para o vão acima do guarda-corpo: linha fina sobre a mureta (tracejada se for rede ou tela)
+    for (const v of vaosFechamento(plan)) {
+      const o = fechDe(store.projeto?.fix, v.wallId, v.largura); if (o.tipo === 'aberto') continue;
+      const a = wallPoint(v.w, v.s0, 0), b = wallPoint(v.w, v.s1, 0);
+      h += `<line class="fech-2d${o.tipo === 'rede' || o.tipo === 'tela' ? ' malha' : ''}" x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" />`;
     }
     L.fix.innerHTML = h;
   }

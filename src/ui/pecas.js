@@ -3,6 +3,7 @@ import { abrirCoresMarca } from './cores.js';
 import { store, setFixo, restaurarFixo, setAberturas, edit } from '../store.js';
 import { FIX_SCHEMA, AB_SCHEMA, ABERTURA_SCHEMA, opcoesDe, abDe, abDeAbertura, tipoAbertura } from '../data/fixos.js';
 import { pointInPoly } from '../geom.js';
+import { FECH_SCHEMA, TIPOS_FECH, fechDe, vaosFechamento, schemaFolhas } from '../data/fechamento.js';
 import { $, $$, esc } from './util.js';
 import { tocar } from '../audio.js';
 
@@ -76,6 +77,21 @@ export function montarCartaoAbertura(host, id) {
     <p class="nota">Largura e posição do vão seguem a planta. Para mudar todas as portas e janelas de uma vez, use Peças, Portas e janelas.</p>`;
 }
 
+// Fechamento do vão acima do guarda-corpo da varanda de serviço (cartão e painel Peças usam os mesmos campos)
+function camposFechamento(v, fix) {
+  const o = fechDe(fix, v.wallId, v.largura), t = TIPOS_FECH[o.tipo];
+  const sch = FECH_SCHEMA.map((s) => (s.k === 'folhas' ? { ...s, op: schemaFolhas(o.tipo) } : s));
+  return `${sch.filter((s) => !s.se || s.se(o)).map((s) => campo(s, o[s.k], v.id)).join('')}
+    ${t.desc ? `<p class="nota">${esc(t.desc)}</p>` : ''}
+    <p class="nota">Vão de ${Math.round(v.largura * 100)} × ${Math.round(v.altura * 100)} cm sobre a mureta de ${Math.round((v.w.altura ?? 1.2) * 100)} cm. Fechar a varanda muda a fachada: costuma depender de aprovação em assembleia e de um modelo padrão do condomínio. Com aquecedor a gás na área de serviço, a ventilação permanente é obrigatória (NBR 13103).</p>`;
+}
+export function montarCartaoFechamento(host, id) {
+  if (!cartaoLigado.has(host)) { ligarCampos(host); cartaoLigado.add(host); }
+  const plan = hooks.plan(), fix = store.projeto.fix || {};
+  const v = plan && vaosFechamento(plan).find((x) => x.id === id); if (!v) { host.innerHTML = ''; return; }
+  host.innerHTML = `${camposFechamento(v, fix)}<div class="acoes-row"><button class="btn btn-sm btn-ghost" data-rest="${v.id}">Voltar ao vão aberto</button></div>`;
+}
+
 const comodoDe = (f) => hooks.plan()?.rooms.find((r) => pointInPoly(f.x, f.y, r.poly))?.nome || '';
 
 function campo(s, valor, alvo) {
@@ -109,7 +125,9 @@ export function renderPecas() {
   }
   const ab = abDe(fix);
   const detAb = `<h3 class="sub">Portas e janelas</h3>${AB_SCHEMA.map((s) => campo(s, ab[s.k], 'ab')).join('')}<p class="nota">Largura e posição das aberturas seguem a planta e não mudam aqui.</p>`;
-  box.innerHTML = `<div class="fix-lista">${lista}</div><div class="grupo">${det}</div><div class="grupo" id="fix-ab">${detAb}</div>`;
+  const vaos = vaosFechamento(plan);
+  const detFech = vaos.length ? `<h3 class="sub">Fechamento da varanda</h3>${vaos.map((v) => camposFechamento(v, fix)).join('')}<div class="acoes-row">${vaos.map((v) => `<button class="btn btn-sm btn-ghost" data-rest="${v.id}">Voltar ao vão aberto</button>`).join('')}</div>` : '';
+  box.innerHTML = `<div class="fix-lista">${lista}</div><div class="grupo">${det}</div><div class="grupo" id="fix-ab">${detAb}</div>${detFech ? `<div class="grupo" id="fix-fech">${detFech}</div>` : ''}`;
   if (rolarAb) { rolarAb = false; requestAnimationFrame(() => $('#fix-ab')?.scrollIntoView({ block: 'start', behavior: 'smooth' })); }
   else if (rolarSel) { rolarSel = false; requestAnimationFrame(() => $('.sel-fixo', box)?.scrollIntoView({ block: 'start', behavior: 'smooth' })); }
 }

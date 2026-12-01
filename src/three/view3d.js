@@ -9,6 +9,8 @@ import { buildFurniture, mat } from './furniture3d.js';
 import { materialFolha, decorarFolha, macanetaMesh } from './portas3d.js';
 import { buildFixture, vidro } from './fixos3d.js';
 import { opcoesDe, abDe, abDeAbertura } from '../data/fixos.js';
+import { vaosFechamento, fechDe, nomeFech } from '../data/fechamento.js';
+import { construirFechamento } from './fechamento3d.js';
 import { texCeu, texAcab } from './textures.js';
 import { store, live, commit, select, estadoDe } from '../store.js';
 import { aplicarEstado } from './helpers3d.js';
@@ -265,6 +267,13 @@ export function createView3D(container, opts = {}) {
     aberturasG = [];
     const H = plan.tip.peDireito, fix = store.projeto?.fix;
     for (const o of plan.openings) { o.sem = !!fix?.[o.id]?.sem; const g = construirAbertura(o, H, abDeAbertura(fix, o)); g.traverse((q) => { q.userData.aberturaId = o.id; }); wallGroups.get(o.wall).g.add(g); aberturasG.push(g); }
+    // fechamento do vão acima do guarda-corpo (rede, tela, vidros): fica no grupo da parede para baixar junto no recorte
+    for (const v of vaosFechamento(plan)) {
+      const g = construirFechamento(v, fechDe(fix, v.wallId, v.largura));
+      const [px, pz] = [v.w.a[0], v.w.a[1]], nd = [v.wi.nx * v.dentro, v.wi.ny * v.dentro];
+      g.traverse((q) => { q.userData.fechId = v.id; q.userData.fechLado = [px, pz, nd[0], nd[1]]; });
+      wallGroups.get(v.wallId)?.g.add(g); aberturasG.push(g);
+    }
   }
 
   function construirAbertura(o, H, ab = abDe(null)) {
@@ -425,9 +434,11 @@ export function createView3D(container, opts = {}) {
           const cob = cobertos.find(([c0, c1]) => m > c0 && m < c1);
           if (!cob) continue;
           const grupo = wallGroups.get(cob[2]).sub;
-          let faixas = [[0, H]];
+          // paredes baixas (guarda-corpo da varanda, 1,20 m) não têm acabamento acima da própria altura: o vão fica aberto
+          const Hw = Math.min(H, plan.wallsById[cob[2]]?.altura ?? H);
+          let faixas = [[0, Hw]];
           const ab = abert.find((x) => m > x.a && m < x.b);
-          if (ab) faixas = ab.o.porta ? [[ab.o.altura, H]] : [[0, ab.o.peitoril], [ab.o.peitoril + ab.o.altura, H]];
+          if (ab) faixas = ab.o.porta ? [[ab.o.altura, Hw]] : [[0, ab.o.peitoril], [ab.o.peitoril + ab.o.altura, Hw]];
           const esp = especiais.find((e) => m > e[0] && m < e[1]);
           // camadas de baixo para cima: [z0, z1, material, cobre]
           let camadas;
@@ -1078,6 +1089,7 @@ export function createView3D(container, opts = {}) {
     if (a.kind === 'item') { const it = store.projeto.itens.find((i) => i.uid === a.uid); return it ? { ...a, nome: it.nome, estados: estadosDoItem(a.uid), livre: !!catalogoPorId[it.tipo]?.teto } : null; }
     if (a.kind === 'fixo') { const f = plan.fixos.find((x) => x.id === a.id); return f ? { ...a, nome: f.nome } : null; }
     if (a.kind === 'abertura') return { ...a, nome: nomeAbertura(a.id) };
+    if (a.kind === 'fechamento') { const w = plan.tip.walls.find((q) => 'fech-' + q.id === a.id); return w ? { ...a, nome: nomeFech(fechDe(store.projeto?.fix, w.id)) } : null; }
     if (a.kind === 'interruptor') { const r = plan.rooms.find((q) => q.id === a.room); return { ...a, nome: `Interruptor · ${r?.nome || ''}` }; }
     if (a.kind === 'superficie') { const r = plan.rooms.find((q) => q.id === a.room); return { ...a, nome: `${{ parede: 'Parede', piso: 'Piso', teto: 'Teto' }[a.tipo]}${r ? ' · ' + r.nome : ''}` }; }
     return null;
@@ -1085,9 +1097,16 @@ export function createView3D(container, opts = {}) {
   function alvoDoRaio(rc, { maxObj = Infinity, maxSup = Infinity } = {}) {
     const lista = [...swMeshes, ...moveis.children, ...fixosG, ...aberturasG, ...peleMeshes, ...pisoMeshes, ...caixasParede];
     if (tetosG.visible) lista.push(...tetoMeshes);
+    let fechAtras = null; // vão de fechamento visto de fora: só vale se nada atrás dele for atingido
     for (const h of rc.intersectObjects(lista, true)) {
       if (!visivelDe(h.object)) continue;
       const u = h.object.userData;
+      if (u.fechId) {
+        const fa = h.distance <= maxObj ? { kind: 'fechamento', id: u.fechId, dist: h.distance, point: h.point } : null;
+        const [px, pz, nx, nz] = u.fechLado, o = rc.ray.origin;
+        if (u.fechAlvo && (o.x - px) * nx + (o.z - pz) * nz < 0) { fechAtras = fechAtras || fa; continue; }
+        return fa;
+      }
       if (u.sw) return h.distance <= maxObj ? { kind: 'interruptor', room: u.sw, id: 'sw-' + u.sw, dist: h.distance } : null;
       if (u.uid) return h.distance <= maxObj ? { kind: 'item', uid: u.uid, dist: h.distance, point: h.point } : null;
       if (u.fixoId) return h.distance <= maxObj ? { kind: 'fixo', id: u.fixoId, dist: h.distance, point: h.point } : null;
@@ -1097,7 +1116,7 @@ export function createView3D(container, opts = {}) {
       if (h.object.material && h.object.material.transparent && h.object.material.opacity < 0.3) continue;
       return null;
     }
-    return null;
+    return fechAtras;
   }
   const chaveAlvo = (a) => (a ? `${a.kind}:${a.uid || a.id || a.room + '|' + (a.edge ?? '') + '|' + a.tipo}` : '');
   function pontoPiso(ev, y = 0) {
@@ -1424,6 +1443,7 @@ export function createView3D(container, opts = {}) {
           const a = alvoDoRaio(ray, { maxObj: mode === 'passeio' ? 9 : Infinity, maxSup: -1 });
           if (a?.kind === 'fixo') { down = null; opts.onEditar?.({ kind: 'fixo', id: a.id }); return; }
           if (a?.kind === 'abertura') { down = null; opts.onEditar?.({ kind: 'abertura', id: a.id }); return; }
+          if (a?.kind === 'fechamento') { down = null; opts.onEditar?.({ kind: 'fechamento', id: a.id }); return; }
         }
         const agora = ev.timeStamp;
         const duplo = mode !== 'passeio' && ultimoToque && agora - ultimoToque.t < 320 && Math.hypot(ev.clientX - ultimoToque.x, ev.clientY - ultimoToque.y) < 26;
@@ -1462,6 +1482,7 @@ export function createView3D(container, opts = {}) {
       } else if (mira.uid && !ev.repeat) {
         if (ev.code === 'KeyE') { opts.onMiraAcao?.('pegar', mira.uid); ev.preventDefault(); return; }
         if (ev.code === 'KeyF') { opts.onMiraAcao?.('abrir', mira.uid); ev.preventDefault(); return; }
+      } else if (mira.info?.kind === 'fechamento' && !ev.repeat && ev.code === 'KeyF') { opts.onMiraAcao?.('fech', null, mira.info); ev.preventDefault(); return;
       } else if (mira.info && !ev.repeat && ev.code === 'KeyE') { opts.onMiraAcao?.(mira.info.kind === 'fixo' ? 'pegar' : 'editar', null, mira.info); ev.preventDefault(); return; }
     }
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft'].includes(ev.code)) {
