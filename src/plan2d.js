@@ -5,6 +5,7 @@ import { store, live, commit, select, edit } from './store.js';
 import { distancias } from './analysis.js';
 import { snapItem as snapShared } from './snap.js';
 import { pisoDe } from './data/acabamentos.js';
+import { simboloLar } from './three/lar3d.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 // rótulos como na planta oficial
@@ -20,6 +21,8 @@ export function simboloItem(it) {
   const R = (x, y, ww, hh, cls = 'mv-body', rx = 0) => `<rect x="${f2(x)}" y="${f2(y)}" width="${f2(Math.max(ww, 0.001))}" height="${f2(Math.max(hh, 0.001))}" rx="${rx}" class="${cls}" />`;
   const Ln = (x1, y1, x2, y2, cls = 'mv-line') => `<line x1="${f2(x1)}" y1="${f2(y1)}" x2="${f2(x2)}" y2="${f2(y2)}" class="${cls}" />`;
   const C = (cx, cy, r, cls = 'mv-body') => `<circle cx="${f2(cx)}" cy="${f2(cy)}" r="${f2(r)}" class="${cls}" />`;
+  const lar = simboloLar(c, it, { R, Ln, C, f2 });
+  if (lar) return lar;
   switch (c.modelo) {
     case 'sofa': case 'poltrona': {
       const b = Math.min(0.18, w * 0.12), e = Math.min(0.2, d * 0.24);

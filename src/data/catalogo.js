@@ -4,6 +4,8 @@
 // `livre`: não participa da checagem de colisão (tapetes).
 // `teto`: fixado no forro (a altura acompanha o rebaixo do cômodo). `luz`: emite luz (tipo, intensidade, altura relativa).
 
+import { CATALOGO_LAR, CATEGORIAS_LAR } from './catalogo-lar.js';
+
 export const CORES = {
   tecido: [
     ['#6f6a64', 'Grafite'], ['#c9bfae', 'Linho'], ['#7d8461', 'Oliva'],
@@ -30,6 +32,9 @@ export const CATEGORIAS = [
   { id: 'escala', nome: 'Medidas e escala' },
   { id: 'meu', nome: 'Meus móveis' },
 ];
+
+// categorias do catálogo "lar" entram logo depois da categoria indicada em `depoisDe`
+for (const k of CATEGORIAS_LAR) CATEGORIAS.splice(CATEGORIAS.findIndex((c) => c.id === k.depoisDe) + 1, 0, { id: k.id, nome: k.nome });
 
 const I = (id, cat, nome, w, d, h, modelo, extra = {}) => ({ id, cat, nome, w, d, h, modelo, elev: 0, ...extra });
 
@@ -209,5 +214,7 @@ export const CATALOGO = [
   // ------------------------------------------------------------------ Meus móveis
   I('caixa', 'meu', 'Móvel sob medida', 1.00, 0.50, 0.80, 'caixa', { cor: '#c9a77c', paleta: 'madeira', personalizado: true }),
 ];
+// ampliação de eletros, mesas, cadeiras, luminárias, lazer e bebê (arquivo próprio); "Meus móveis" continua por último
+CATALOGO.splice(CATALOGO.findIndex((c) => c.cat === 'meu'), 0, ...CATALOGO_LAR);
 
 export const catalogoPorId = Object.fromEntries(CATALOGO.map((c) => [c.id, c]));
