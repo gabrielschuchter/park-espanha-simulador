@@ -2,6 +2,9 @@
 import { catalogoPorId } from './data/catalogo.js';
 import { tipologiaPorId } from './data/tipologias.js';
 import { ACAB_VAZIO } from './data/acabamentos.js';
+import { LAYOUTS } from './data/layouts.js';
+import { preparePlan } from './geom.js';
+import { tetoY } from './tetoGeo.js';
 
 const KEY_INDEX = 'pe.projetos.v1';
 const KEY_PROJ = (id) => `pe.projeto.v1.${id}`;
@@ -67,6 +70,23 @@ SUGESTOES.pcd = SUGESTOES.ponta.filter(([t]) => t !== 'criado' && t !== 'planta'
 
 export function itensSugeridos(tipId) {
   return (SUGESTOES[tipId] || []).map(([cat, p]) => novoItem(cat, p));
+}
+
+// Presets de apartamento (src/data/layouts.js): móveis, acabamentos e peças da construtora de uma vez
+export const layoutsDe = (tipId) => LAYOUTS.filter((l) => l.tipologia === tipId);
+export const layoutPorId = (id) => LAYOUTS.find((l) => l.id === id) || null;
+const planos = {};
+export function montarLayout(id) {
+  const l = layoutPorId(id); if (!l) return null;
+  const acab = { ...ACAB_VAZIO(), ...JSON.parse(JSON.stringify(l.acab || {})) };
+  const plan = (planos[l.tipologia] ||= preparePlan(tipologiaPorId(l.tipologia)));
+  const itens = l.itens.map(([cat, p]) => {
+    const it = novoItem(cat, p);
+    // peças de teto encostam no forro escolhido pelo preset
+    if (catalogoPorId[cat].teto) it.elev = Math.round((tetoY(plan, acab, it.x, it.y) - it.h) * 1000) / 1000;
+    return it;
+  });
+  return { itens, acab, fix: JSON.parse(JSON.stringify(l.fix || {})) };
 }
 
 // ---------------------------------------------------------------- store
@@ -229,13 +249,14 @@ export function abrirProjeto(id) {
   try { setProjeto(JSON.parse(raw)); return true; } catch { return false; }
 }
 
-export function criarProjeto(tipId, { sugestao = true, nome } = {}) {
+export function criarProjeto(tipId, { sugestao = true, nome, layout } = {}) {
   const t = tipologiaPorId(tipId);
   const n = listarProjetos().filter((p) => p.tipologia === tipId).length;
+  const L = layout ? montarLayout(layout) : null;
   const p = {
     formato: FORMATO, id: uid(), tipologia: tipId,
-    nome: nome || `Meu apartamento ${t.nome}${n ? ' ' + (n + 1) : ''}`,
-    itens: sugestao ? itensSugeridos(tipId) : [], paredes: {}, acab: ACAB_VAZIO(), fix: {}, usoV: 2,
+    nome: nome || (L ? `${layoutPorId(layout).nome} (${t.nome})` : `Meu apartamento ${t.nome}${n ? ' ' + (n + 1) : ''}`),
+    itens: L ? L.itens : sugestao ? itensSugeridos(tipId) : [], paredes: {}, acab: L ? L.acab : ACAB_VAZIO(), fix: L ? L.fix : {}, usoV: 2,
     criado: Date.now(), atualizado: Date.now(),
   };
   setProjeto(p); salvarAgora();

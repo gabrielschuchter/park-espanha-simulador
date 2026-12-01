@@ -1232,7 +1232,7 @@ export function createView3D(container, opts = {}) {
       const it = store.projeto.itens.find((i) => i.uid === uid);
       select(uid);
       const p = pontoPiso(ev, it.elev || 0);
-      if (p) { drag = { kind: 'move', uid, dx: it.x - p.x, dz: it.y - p.z, moved: false, ox: it.x, oy: it.y }; controls.enabled = false; el.setPointerCapture(ev.pointerId); }
+      if (p) { drag = { kind: 'move', uid, dx: it.x - p.x, dz: it.y - p.z, moved: false, ox: it.x, oy: it.y, sx: ev.clientX, sy: ev.clientY }; controls.enabled = false; el.setPointerCapture(ev.pointerId); }
       return;
     }
     // peça da construtora: arrasta pelo piso como um móvel (o clique sem arrasto abre a edição)
@@ -1304,7 +1304,9 @@ export function createView3D(container, opts = {}) {
         });
         return;
       }
-      if (!drag.moved && Math.hypot(p.x + drag.dx - drag.ox, p.z + drag.dz - drag.oy) < 0.02) return;
+      // um clique para selecionar quase sempre treme alguns pixels; sem esta folga o móvel saía do lugar
+      // (e o encaixe na parede o puxava dezenas de centímetros). Só vira arrasto depois de 6 px na tela.
+      if (!drag.moved && Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) < 6) return;
       if (!drag.moved) { drag.moved = true; opts.onPegar?.('move', it); }
       let encostou = false;
       live((proj) => {
@@ -1430,7 +1432,10 @@ export function createView3D(container, opts = {}) {
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', (ev) => { ptrs.delete(ev.pointerId); if (!ptrs.size) pinca = null; if (drag) commit(); drag = null; down = null; controls.enabled = mode !== 'passeio'; });
   el.addEventListener('pointerleave', () => { if (!drag) { mostrarHover(null); opts.onHover?.(null); } });
-  el.addEventListener('wheel', (ev) => { if (mode === 'passeio' && carry.ativo) { ev.preventDefault(); girarCarry(ev.deltaY > 0 ? 15 : -15); return; } if (mode === 'passeio') { ev.preventDefault(); fovManual = true; camera.fov = Math.max(45, Math.min(95, camera.fov + ev.deltaY * 0.03)); camera.updateProjectionMatrix(); dirty = true; } }, { passive: false });
+  // roda em pixels, com o mesmo tratamento do zoom da maquete: linhas (Firefox) e páginas convertidas, e no máximo
+  // um passo de roda comum por evento, para roda acelerada ou trackpad com inércia não darem salto
+  const rodaPx = (ev) => { const d = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 100 : 1); return Math.max(-120, Math.min(120, d)); };
+  el.addEventListener('wheel', (ev) => { if (mode === 'passeio' && carry.ativo) { ev.preventDefault(); girarCarry(ev.deltaY > 0 ? 15 : -15); return; } if (mode === 'passeio') { ev.preventDefault(); fovManual = true; camera.fov = Math.max(45, Math.min(95, camera.fov + rodaPx(ev) * 0.03)); camera.updateProjectionMatrix(); dirty = true; } }, { passive: false });
   controls.addEventListener('change', requestRender);
   controls.addEventListener('start', () => { autoFit = false; });
 
@@ -1801,6 +1806,16 @@ export function createView3D(container, opts = {}) {
       chamadas: renderer.info.render.calls, tris: renderer.info.render.triangles,
     }),
     info: () => ({ mode, pos: walk.pos.toArray(), yaw: walk.yaw, pitch: walk.pitch, fov: camera.fov, cam: camera.position.toArray(), alvo: controls.target.toArray(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+    // setas do teclado: "para a direita / para cima na tela" vira o eixo da planta mais próximo do que a câmera mostra.
+    // Frente da câmera e "cima" da tela, ambos projetados no piso, apontam para o fundo da cena; somados, valem tanto
+    // para a maquete inclinada quanto para a vista de cima (que olha reto para baixo).
+    eixoDaTela(du, dv) {
+      const f = camera.getWorldDirection(new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)).setY(0);
+      if (f.lengthSq() < 1e-8) return [du, dv];
+      f.normalize();
+      const wx = -f.z * du - f.x * dv, wz = f.x * du - f.z * dv, m = Math.hypot(du, dv);
+      return Math.abs(wx) >= Math.abs(wz) ? [Math.sign(wx) * m, 0] : [0, Math.sign(wz) * m];
+    },
     projetar(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera); const r = el.getBoundingClientRect(); return [r.left + (v.x * 0.5 + 0.5) * r.width, r.top + (-v.y * 0.5 + 0.5) * r.height]; },
     dispose() { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); renderer.dispose(); },
   };

@@ -5,6 +5,8 @@ import { store, live, commit, select, edit } from './store.js';
 import { distancias } from './analysis.js';
 import { snapItem as snapShared } from './snap.js';
 import { pisoDe } from './data/acabamentos.js';
+import { ALIAS_2D, SIMBOLOS_COZSALA } from './simbolos-cozsala.js';
+import { simboloEscritorio } from './three/escritorio3d.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 // rótulos como na planta oficial
@@ -20,7 +22,9 @@ export function simboloItem(it) {
   const R = (x, y, ww, hh, cls = 'mv-body', rx = 0) => `<rect x="${f2(x)}" y="${f2(y)}" width="${f2(Math.max(ww, 0.001))}" height="${f2(Math.max(hh, 0.001))}" rx="${rx}" class="${cls}" />`;
   const Ln = (x1, y1, x2, y2, cls = 'mv-line') => `<line x1="${f2(x1)}" y1="${f2(y1)}" x2="${f2(x2)}" y2="${f2(y2)}" class="${cls}" />`;
   const C = (cx, cy, r, cls = 'mv-body') => `<circle cx="${f2(cx)}" cy="${f2(cy)}" r="${f2(r)}" class="${cls}" />`;
-  switch (c.modelo) {
+  if (SIMBOLOS_COZSALA[c.modelo]) return SIMBOLOS_COZSALA[c.modelo](it, c, { R, Ln, C, hw, hd, f2 });
+  // `simb`: o item usa o símbolo de outro modelo (catálogo ampliado em src/data/catalogo-casa.js)
+  switch (c.simb || ALIAS_2D[c.modelo] || c.modelo) {
     case 'sofa': case 'poltrona': {
       const b = Math.min(0.18, w * 0.12), e = Math.min(0.2, d * 0.24);
       let s = R(-hw, -hd, w, d, 'mv-body', 0.04) + R(-hw + b, -hd, w - 2 * b, e, 'mv-line') + Ln(-hw + b, -hd + e, -hw + b, hd) + Ln(hw - b, -hd + e, hw - b, hd);
@@ -32,7 +36,7 @@ export function simboloItem(it) {
       const ds = Math.min(0.95, d), cw = Math.min(0.8, w * 0.38);
       return `<path d="M${-hw} ${-hd} H${hw} V${hd} H${hw - cw} V${-hd + ds} H${-hw} Z" class="mv-body" />` + R(-hw + 0.16, -hd, w - 0.32, 0.2, 'mv-line') + Ln(hw - cw, -hd + 0.2, hw - cw, -hd + ds);
     }
-    case 'cama': {
+    case 'cama': case 'camaBau': {
       const cab = 0.06, np = w > 1.1 ? 2 : 1, pw = Math.min(0.6, (w - 0.14) / np);
       let s = R(-hw, -hd, w, d, 'mv-body', 0.02) + R(-hw, -hd, w, cab, 'mv-dark');
       for (let i = 0; i < np; i++) s += R((np === 1 ? -pw / 2 : (i ? 0.03 : -pw - 0.03)), -hd + cab + 0.06, pw, 0.34, 'mv-light', 0.05);
@@ -51,7 +55,7 @@ export function simboloItem(it) {
     case 'gaveteiro': case 'rack': return R(-hw, -hd, w, d) + Ln(-hw + 0.03, hd - 0.05, hw - 0.03, hd - 0.05);
     case 'aereo': return R(-hw, -hd, w, d, 'mv-body tracejado');
     case 'estante': { let s = R(-hw, -hd, w, d); s += Ln(-hw, 0, hw, 0, 'mv-line fina'); return s; }
-    case 'mesa': case 'mesaCentro': return R(-hw, -hd, w, d, 'mv-body', 0.02);
+    case 'mesa': case 'mesaCentro': case 'mesaEsc': return R(-hw, -hd, w, d, 'mv-body', 0.02);
     case 'mesaRedonda': return `<ellipse rx="${hw}" ry="${hd}" class="mv-body" />`;
     case 'jantar': {
       const td = Math.max(0.6, d - 0.6), nl = w >= 0.9 ? 2 : 1;
@@ -147,7 +151,7 @@ export function simboloItem(it) {
       const k = c.cfg?.k;
       return (k === 'giro' ? C(0, 0, Math.min(hw, hd), 'mv-gab') : R(-hw, -hd, w, d, 'mv-gab'));
     }
-    default: return R(-hw, -hd, w, d, 'mv-body', 0.01);
+    default: return simboloEscritorio(c, it, { R, Ln, C, f2 }) ?? R(-hw, -hd, w, d, 'mv-body', 0.01);
   }
 }
 
@@ -541,7 +545,8 @@ export function createPlan2D(host, opts = {}) {
       drag = { kind: 'pinch', d0: Math.hypot(a[0] - b[0], a[1] - b[1]), m0: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s0: view.s, tx0: view.tx, ty0: view.ty, pan: true };
       return;
     }
-    if (ferramenta === 'obra') { drag = { kind: 'pan', sx: p[0], sy: p[1], tx0: view.tx, ty0: view.ty, pan: true, moved: false }; return; }
+    // obra, botão do meio ou direito: desloca a planta (como no 3D). Antes o botão direito pegava e arrastava o móvel.
+    if (ferramenta === 'obra' || ev.button === 1 || ev.button === 2) { drag = { kind: 'pan', sx: p[0], sy: p[1], tx0: view.tx, ty0: view.ty, pan: true, moved: false, botao: ev.button }; return; }
     const hEl = ev.target.closest('.handle');
     const itEl = ev.target.closest('.item');
     const sel = store.projeto.itens.find((i) => i.uid === store.sel);
@@ -641,7 +646,7 @@ export function createPlan2D(host, opts = {}) {
       if (!drag.moved && ferramenta === 'obra') {
         const [wx, wy] = S2W(...rel(ev));
         opts.onObra?.({ tipo: ev.button === 2 ? 'cancel' : 'click', x: wx, y: wy, shift: ev.shiftKey || ev.altKey, toque: ev.pointerType !== 'mouse' });
-      } else if (!drag.moved) {
+      } else if (!drag.moved && !drag.botao) {
         const sup = ferramenta === 'paredes' || ferramenta === 'piso' || ferramenta === 'teto';
         const [wx, wy] = S2W(...rel(ev));
         const r = plan.rooms.find((q) => pointInPoly(wx, wy, q.poly));
@@ -666,9 +671,14 @@ export function createPlan2D(host, opts = {}) {
   svg.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     const [sx, sy] = rel(ev);
-    if (ev.ctrlKey || Math.abs(ev.deltaY) > 0) zoomAt(sx, sy, Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0018)));
+    // linhas (Firefox) e páginas em pixels; cada evento vale no máximo um passo de roda comum, para roda acelerada
+    // ou inércia do trackpad não multiplicarem o zoom de uma vez (um evento de 1200 px aproximava 3,9 vezes)
+    const dy = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 100 : 1);
+    const lim = ev.ctrlKey ? 12 : 120;
+    if (dy) zoomAt(sx, sy, Math.exp(-Math.max(-lim, Math.min(lim, dy)) * (ev.ctrlKey ? 0.01 : 0.0018)));
   }, { passive: false });
-  svg.addEventListener('contextmenu', (ev) => { if (ferramenta === 'obra') ev.preventDefault(); });
+  // o menu do navegador não tem uso na planta e atrapalhava o deslocar com o botão direito
+  svg.addEventListener('contextmenu', (ev) => ev.preventDefault());
   svg.addEventListener('dblclick', (ev) => { if (!ev.target.closest('.item')) fit(); });
 
   const ro = new ResizeObserver(() => { if (plan) { const keep = view.s; if (!host.dataset.fitted) { fit(); host.dataset.fitted = '1'; } else { void keep; aplicarView(); } } });

@@ -2,9 +2,10 @@
 import { TIPOLOGIAS, tipologiaPorId } from '../data/tipologias.js';
 import { preparePlan } from '../geom.js';
 import {
-  listarProjetos, abrirProjeto, criarProjeto, excluirProjeto, importarJSON, itensSugeridos, lerProjeto,
+  listarProjetos, abrirProjeto, criarProjeto, excluirProjeto, importarJSON, itensSugeridos, lerProjeto, layoutsDe,
   exportarPorId, duplicarProjeto, renomearPorId,
 } from '../store.js';
+import { GRUPOS } from '../data/layouts.js';
 import { plantaSVG } from './planta-svg.js';
 import { $, esc, cm, fmtM2, toast, confirmar, pedirTexto, baixar, slug } from './util.js';
 import { tocar } from '../audio.js';
@@ -48,6 +49,7 @@ export function renderHome() {
         <button class="btn btn-pri" data-novo="${t.id}" data-sug="1">Começar com móveis sugeridos</button>
         <button class="btn" data-novo="${t.id}" data-sug="0">Apartamento vazio</button>
       </div>
+      ${GRUPOS.map((g) => ({ g, l: layoutsDe(t.id).filter((x) => x.grupo === g.id) })).filter((x) => x.l.length).map(({ g, l }) => `<div class="presets-lista"><span class="rot">${esc(g.nome)}</span>${l.map((x) => `<button class="preset-btn" data-novo="${t.id}" data-layout="${x.id}" title="${esc(x.desc)}"><b>${esc(x.nome)}</b><small>${esc(x.resumo || '')}</small></button>`).join('')}</div>`).join('')}
     </article>`;
   }).join('');
 
@@ -70,7 +72,7 @@ export function iniciarHome({ abrirEditor }) {
   $('#home').addEventListener('click', async (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
     const card = b.closest('.proj-card'); const id = card?.dataset.id;
-    if (b.dataset.novo) { tocar('boasvindas'); criarProjeto(b.dataset.novo, { sugestao: b.dataset.sug === '1' }); abrirEditor(true); return; }
+    if (b.dataset.novo) { tocar('boasvindas'); criarProjeto(b.dataset.novo, { sugestao: b.dataset.sug === '1', layout: b.dataset.layout }); abrirEditor(true); return; }
     if (b.dataset.abrir) { if (abrirProjeto(b.dataset.abrir)) { tocar('boasvindas'); abrirEditor(false); } else toast('Não foi possível abrir este projeto.'); return; }
     if (!id) return;
     const p = listarProjetos().find((x) => x.id === id);
