@@ -100,6 +100,13 @@ svg { display: block; }
 .tip-card h3 small { font-family: var(--f-mono); font-size: 13px; font-weight: 500; color: var(--muted); font-stretch: 100%; }
 .tip-card p { margin: 0; color: var(--ink-2); font-size: 14px; }
 .tip-card .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.presets-lista { display: grid; gap: 6px; margin: 12px 0; }
+.tip-card .presets-lista { display: grid; gap: 6px; border-top: 1px solid var(--line-2); padding-top: 12px; }
+.tip-card .presets-lista .rot { font-family: var(--f-mono); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.preset-btn { display: grid; gap: 2px; text-align: left; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); cursor: pointer; font: inherit; }
+.preset-btn:hover, .preset-btn:focus-visible { border-color: var(--accent, var(--ink-2)); }
+.preset-btn b { font-size: 14px; font-weight: 600; }
+.preset-btn small { font-size: 12px; color: var(--ink-2); }
 .tip-card.pendente { border-style: dashed; background: transparent; }
 .tip-card.pendente .mini { display: grid; place-items: center; color: var(--muted); font-family: var(--f-mono); font-size: 12px; text-align: center; padding: 16px; }
 .selo { display: inline-block; font-family: var(--f-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }

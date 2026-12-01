@@ -6,7 +6,7 @@ import { ACAB_VAZIO, luzDe } from './data/acabamentos.js';
 import { preparePlan, pointInPoly, localToPlan, polyArea, aplicarFixos } from './geom.js';
 import {
   store, subscribe, notificar, edit, live, commit, undo, redo, select, selected, novoItem, uid,
-  abrirProjeto, criarProjeto, renomear, exportarJSON, importarJSON, itensSugeridos, salvarAgora, marcarNovo, uso, setUso, usoEfetivo, temAjuste, estadoDe, alternarUsoItem, seguirGeral, seguirGeralTodos, contarAjustes,
+  abrirProjeto, criarProjeto, renomear, exportarJSON, importarJSON, itensSugeridos, layoutsDe, salvarAgora, marcarNovo, uso, setUso, usoEfetivo, temAjuste, estadoDe, alternarUsoItem, seguirGeral, seguirGeralTodos, contarAjustes,
 } from './store.js';
 import { analisar, circulacao, distancias, portaFrase } from './analysis.js';
 import { createPlan2D } from './plan2d.js';
@@ -1069,6 +1069,16 @@ function acao(a) {
     });
   }
   if (a === 'sugestao') confirmar('Recomeçar com a sugestão?', 'Os móveis atuais serão substituídos pelo layout sugerido. Você pode desfazer depois.', 'Recomeçar', () => { edit((p) => { p.itens = itensSugeridos(p.tipologia); ajustarItensTeto(p); }); select(null); });
+  if (a === 'presets') {
+    const tipId = store.projeto.tipologia, ls = layoutsDe(tipId);
+    abrirDialogo(`<h2>Presets prontos</h2>
+      <p>Cada preset abre como um projeto novo, com móveis, acabamentos e luzes já montados. O projeto atual continua salvo na tela inicial.</p>
+      <div class="presets-lista">${ls.map((l) => `<button class="preset-btn" data-preset-abrir="${l.id}"><b>${esc(l.nome)}</b><small>${esc(l.desc)}</small></button>`).join('') || '<p class="dica">Ainda não há presets para esta planta.</p>'}</div>
+      <div class="acoes-row"><button class="btn" data-dlg-fechar>Fechar</button></div>`);
+    $('#dlg').querySelectorAll('[data-preset-abrir]').forEach((b) => b.addEventListener('click', () => {
+      salvarAgora(); criarProjeto(tipId, { layout: b.dataset.presetAbrir }); $('#dlg').close(); tocar('boasvindas'); abrirEditor(true);
+    }));
+  }
   if (a === 'limpar') confirmar('Remover todos os móveis?', 'O apartamento ficará vazio. Você pode desfazer depois.', 'Remover', () => { edit((p) => { p.itens = []; }); select(null); tocar('excluir'); });
   if (a === 'original') confirmar('Restaurar os acabamentos originais?', 'Pisos, paredes, rodapés, forros e luzes voltam ao que a construtora entrega. Você pode desfazer depois.', 'Restaurar', () => { edit((p) => { p.acab = ACAB_VAZIO(); ajustarItensTeto(p); }, 'acab'); tocar('pintar'); });
   if (a === 'medidas') dialogoMedidas();

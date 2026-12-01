@@ -9,6 +9,8 @@ import { CATALOGO_CASA, CATEGORIAS_CASA } from './catalogo-casa.js';
 
 import { CATALOGO_ESCRITORIO, CATEGORIAS_ESCRITORIO } from './catalogo-escritorio.js';
 
+import { ITENS_PRESETS } from './catalogo-presets.js';
+
 export const CORES = {
   tecido: [
     ['#6f6a64', 'Grafite'], ['#c9bfae', 'Linho'], ['#7d8461', 'Oliva'],
@@ -214,6 +216,8 @@ export const CATALOGO = [
   I('gabgiro', 'escala', 'Giro de 1,50 m (cadeira de rodas)', 1.50, 1.50, 0.02, 'gabarito', { livre: true, cor: '#2aa7d8', cfg: { k: 'giro' } }),
   I('gabcirc', 'escala', 'Faixa de circulação de 90 cm', 0.90, 1.50, 0.02, 'gabarito', { livre: true, cor: '#59b36b', cfg: { k: 'faixa' } }),
   I('gabcubo', 'escala', 'Cubo de 1 m (volume)', 1.00, 1.00, 1.00, 'gabarito', { livre: true, cor: '#d89a2a', cfg: { k: 'cubo' } }),
+  // ------------------------------------------------------------------ Itens dos presets de apartamento
+  ...ITENS_PRESETS,
   // ------------------------------------------------------------------ Meus móveis
   I('caixa', 'meu', 'Móvel sob medida', 1.00, 0.50, 0.80, 'caixa', { cor: '#c9a77c', paleta: 'madeira', personalizado: true }),
   ...CATALOGO_ESCRITORIO,
