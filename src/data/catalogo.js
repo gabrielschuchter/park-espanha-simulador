@@ -3,6 +3,7 @@
 // `parede`: item fixado na parede (encosta o fundo na parede ao arrastar).
 // `livre`: não participa da checagem de colisão (tapetes).
 // `teto`: fixado no forro (a altura acompanha o rebaixo do cômodo). `luz`: emite luz (tipo, intensidade, altura relativa).
+import { ITENS_COZSALA, CATEGORIAS_COZSALA } from './catalogo-cozsala.js';
 
 import { CATALOGO_CASA, CATEGORIAS_CASA } from './catalogo-casa.js';
 
@@ -32,6 +33,8 @@ export const CATEGORIAS = [
   { id: 'escala', nome: 'Medidas e escala' },
   { id: 'meu', nome: 'Meus móveis' },
 ];
+// categorias extras entram logo depois da categoria indicada em `depoisDe`
+for (const k of CATEGORIAS_COZSALA) CATEGORIAS.splice(CATEGORIAS.findIndex((c) => c.id === k.depoisDe) + 1, 0, { id: k.id, nome: k.nome });
 
 const I = (id, cat, nome, w, d, h, modelo, extra = {}) => ({ id, cat, nome, w, d, h, modelo, elev: 0, ...extra });
 
@@ -211,6 +214,8 @@ export const CATALOGO = [
   // ------------------------------------------------------------------ Meus móveis
   I('caixa', 'meu', 'Móvel sob medida', 1.00, 0.50, 0.80, 'caixa', { cor: '#c9a77c', paleta: 'madeira', personalizado: true }),
 ];
+// ampliação de cozinha, sala e jantar (arquivo próprio); "Meus móveis" continua por último
+CATALOGO.splice(CATALOGO.findIndex((c) => c.cat === 'meu'), 0, ...ITENS_COZSALA);
 
 // Catálogo ampliado (quarto, climatização, pet, banheiro, serviço, organização): src/data/catalogo-casa.js
 for (const c of CATEGORIAS_CASA) CATEGORIAS.splice(CATEGORIAS.findIndex((x) => x.id === c.antes), 0, { id: c.id, nome: c.nome });

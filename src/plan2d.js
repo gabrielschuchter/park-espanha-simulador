@@ -5,6 +5,7 @@ import { store, live, commit, select, edit } from './store.js';
 import { distancias } from './analysis.js';
 import { snapItem as snapShared } from './snap.js';
 import { pisoDe } from './data/acabamentos.js';
+import { ALIAS_2D, SIMBOLOS_COZSALA } from './simbolos-cozsala.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 // rótulos como na planta oficial
@@ -21,7 +22,8 @@ export function simboloItem(it) {
   const Ln = (x1, y1, x2, y2, cls = 'mv-line') => `<line x1="${f2(x1)}" y1="${f2(y1)}" x2="${f2(x2)}" y2="${f2(y2)}" class="${cls}" />`;
   const C = (cx, cy, r, cls = 'mv-body') => `<circle cx="${f2(cx)}" cy="${f2(cy)}" r="${f2(r)}" class="${cls}" />`;
   // `simb`: o item usa o símbolo de outro modelo (catálogo ampliado em src/data/catalogo-casa.js)
-  switch (c.simb || c.modelo) {
+  if (SIMBOLOS_COZSALA[c.modelo]) return SIMBOLOS_COZSALA[c.modelo](it, c, { R, Ln, C, hw, hd, f2 });
+  switch (c.simb || ALIAS_2D[c.modelo] || c.modelo) {
     case 'sofa': case 'poltrona': {
       const b = Math.min(0.18, w * 0.12), e = Math.min(0.2, d * 0.24);
       let s = R(-hw, -hd, w, d, 'mv-body', 0.04) + R(-hw + b, -hd, w - 2 * b, e, 'mv-line') + Ln(-hw + b, -hd + e, -hw + b, hd) + Ln(hw - b, -hd + e, hw - b, hd);

@@ -8,10 +8,10 @@ import { tetoY } from './tetoGeo.js';
 
 const cat = (it) => catalogoPorId[it.tipo] || {};
 const TAPETES = new Set(['tapete', 'tapeteredondo', 'gabgiro', 'gabcirc', 'balanca']);
-export const ehTapete = (it) => TAPETES.has(it.tipo);
+export const ehTapete = (it) => TAPETES.has(it.tipo) || cat(it).modelo === 'tapete' || cat(it).modelo === 'tapeteRedondo';
 export const ehTeto = (it) => !!cat(it).teto;
 export const ehParede = (it) => !!cat(it).parede && !cat(it).teto;
-const MESAS = /^(jantar|redonda|mesaalta|mesaret|ilha)/;
+const MESAS = /^(jantar|redonda|mesaalta|mesaret|ilha|mesaredonda|mesaquadrada|mesaextensivel|mesabau|mesaparede)/;
 const z1 = (it) => it.elev + it.h;
 const zOv = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
 const ang = (r) => ((Math.round(r) % 360) + 360) % 360;
