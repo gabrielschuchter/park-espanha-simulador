@@ -7,5 +7,10 @@
 import { meioCasal } from './layouts/meio-casal.js';
 import { pontaCasal } from './layouts/ponta-casal.js';
 import { pcdCasal } from './layouts/pcd-casal.js';
+import { meioEscritorioHospedes, meioBancadaContinua, pontaEscritorioHospedes, pontaEstudioCriativo } from './layouts/escritorios.js';
 
-export const LAYOUTS = [meioCasal, pontaCasal, pcdCasal];
+export const LAYOUTS = [
+  meioCasal, meioEscritorioHospedes, meioBancadaContinua,
+  pontaCasal, pontaEscritorioHospedes, pontaEstudioCriativo,
+  pcdCasal,
+];
