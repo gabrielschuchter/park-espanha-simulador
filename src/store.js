@@ -123,7 +123,7 @@ const snap = () => JSON.stringify({ itens: store.projeto.itens, acab: store.proj
 
 let baseline = null; // instantâneo antes de uma edição em andamento
 
-export function begin() { if (!baseline) baseline = snap(); }
+export function begin() { if (!baseline) { baseline = snap(); antesCache = null; } }
 export function commit() {
   if (!baseline) return;
   const now = snap();
@@ -138,10 +138,21 @@ export function commit() {
 }
 // Edição atômica: aplica fn e registra no histórico
 export function edit(fn, kind = 'itens') {
-  begin(); fn(store.projeto); emit(kind); commit();
+  begin(); fn(store.projeto); posEdicao(); emit(kind); commit();
 }
 // Alteração contínua (arrasto): sem histórico até commit()
-export function live(fn, kind = 'itens') { begin(); fn(store.projeto); emit(kind); }
+export function live(fn, kind = 'itens') { begin(); fn(store.projeto); posEdicao(); emit(kind); }
+
+// Depois de cada alteração, quem está apoiado acompanha o móvel de baixo e o objeto arrastado assenta
+// (src/apoio.js). O main registra a função com a planta atual; `antes` é o estado do início da edição
+// (num arrasto, o de quando a pessoa pegou o móvel).
+let reconciliador = null, antesCache = null; // antesCache: itens do início da edição em andamento (um por begin)
+export function setReconciliador(fn) { reconciliador = fn; }
+function posEdicao() {
+  if (!reconciliador || !baseline) return;
+  if (!antesCache) antesCache = JSON.parse(baseline).itens;
+  reconciliador(antesCache, store.projeto.itens);
+}
 
 function restore(s) {
   const o = JSON.parse(s);

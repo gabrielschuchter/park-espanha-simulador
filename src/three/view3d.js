@@ -13,6 +13,7 @@ import { store, live, commit, select, estadoDe } from '../store.js';
 import { aplicarEstado } from './helpers3d.js';
 import { pisoDe, paredeDe, tetoDe, luzDe, rodapeDe, texParedePorId, tempPorId, COR_PAREDE_PADRAO } from '../data/acabamentos.js';
 import { construirForro, tetoY, tetoMin } from './teto.js';
+import { assentar, ehFixado } from '../apoio.js';
 import { snapItem, colide } from '../snap.js';
 
 const COR_SEL = '#1f9bc2', COR_ERRO = '#e0463a';
@@ -1232,7 +1233,7 @@ export function createView3D(container, opts = {}) {
       const it = store.projeto.itens.find((i) => i.uid === uid);
       select(uid);
       const p = pontoPiso(ev, it.elev || 0);
-      if (p) { drag = { kind: 'move', uid, dx: it.x - p.x, dz: it.y - p.z, moved: false, ox: it.x, oy: it.y, sx: ev.clientX, sy: ev.clientY }; controls.enabled = false; el.setPointerCapture(ev.pointerId); }
+      if (p) { drag = { kind: 'move', uid, e0: it.elev || 0, dx: it.x - p.x, dz: it.y - p.z, moved: false, ox: it.x, oy: it.y, sx: ev.clientX, sy: ev.clientY }; controls.enabled = false; el.setPointerCapture(ev.pointerId); }
       return;
     }
     // peça da construtora: arrasta pelo piso como um móvel (o clique sem arrasto abre a edição)
@@ -1294,7 +1295,8 @@ export function createView3D(container, opts = {}) {
     }
     if (drag) {
       const it = store.projeto.itens.find((i) => i.uid === drag.uid); if (!it) return;
-      const p = pontoPiso(ev, it.elev || 0); if (!p) return;
+      // plano do arrasto fixo na altura em que foi pego: o objeto pode cair da mesa ou subir no aparador sem o cursor saltar
+      const p = pontoPiso(ev, drag.e0 ?? (it.elev || 0)); if (!p) return;
       if (drag.kind === 'rot') {
         live((proj) => {
           const x = proj.itens.find((i) => i.uid === drag.uid);
@@ -1625,7 +1627,14 @@ export function createView3D(container, opts = {}) {
     } else if (carry.elevManual != null) elev = (tipo === 'sobre' ? elev : 0) + carry.elevManual;
     it.elev = carry.fixo ? 0 : Math.max(0, Math.min(2.6, elev));
     if (c?.teto) aplicarTetoItem(it);
-    const ok = tipo !== 'vazio' && !colide(plan, it, outros);
+    // mirando o tampo, a prateleira ou o fundo de um nicho: assenta na superfície real do modelo (src/apoio.js).
+    // Se ali não cabe ou não há apoio sob o objeto, o fantasma fica vermelho na altura mirada (não despenca no chão).
+    let semApoio = false;
+    if (tipo === 'sobre' && !carry.fixo && carry.elevManual == null && !ehFixado(it)) {
+      const mirado = it.elev, z = assentar(plan, outros, it, { ref: mirado + 0.03 });
+      if (z == null || z < mirado - 0.05) { it.elev = mirado; semApoio = true; }
+    }
+    const ok = tipo !== 'vazio' && !semApoio && !colide(plan, it, outros);
     const sig = [it.x.toFixed(3), it.y.toFixed(3), it.elev.toFixed(3), it.rot.toFixed(1), ok, tipo].join('|');
     if (sig === carry.ultimo && !forcar) return;
     carry.ultimo = sig; carry.valido = ok; carry.vazio = tipo === 'vazio';

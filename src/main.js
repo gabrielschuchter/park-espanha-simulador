@@ -5,12 +5,13 @@ import { CATEGORIAS, CORES, catalogoPorId } from './data/catalogo.js';
 import { ACAB_VAZIO, luzDe } from './data/acabamentos.js';
 import { preparePlan, pointInPoly, localToPlan, polyArea, aplicarFixos } from './geom.js';
 import {
-  store, subscribe, notificar, edit, live, commit, undo, redo, select, selected, novoItem, uid,
+  store, subscribe, notificar, edit, live, commit, undo, redo, select, selected, novoItem, uid, setReconciliador,
   abrirProjeto, criarProjeto, renomear, exportarJSON, importarJSON, itensSugeridos, layoutsDe, salvarAgora, marcarNovo, uso, setUso, usoEfetivo, temAjuste, estadoDe, alternarUsoItem, seguirGeral, seguirGeralTodos, contarAjustes,
 } from './store.js';
 import { analisar, circulacao, distancias, portaFrase } from './analysis.js';
 import { createPlan2D } from './plan2d.js';
 import { snapItem, colide, levarParaParede } from './snap.js';
+import { reconciliar, assentar, superficieEm, ehFixado, apoioDe } from './apoio.js';
 import { tetoY } from './tetoGeo.js';
 import * as Som from './audio.js';
 import { tocar, tocarPasso } from './audio.js';
@@ -30,6 +31,8 @@ import { iniciarEstilos, abrir as abrirEstilos, fechar as fecharEstilos, fecharP
 import { TEMAS } from './data/estilos.js';
 
 let plan = null, plan2d = null, view3d = null, view3dLoading = null;
+// objetos apoiados acompanham o móvel de baixo; o objeto arrastado assenta no tampo, nicho ou piso (src/apoio.js)
+setReconciliador((antes, itens) => { if (plan) reconciliar(plan, antes, itens); });
 let cartaoAtual = null;
 let viewMode = '2d', tool = 'moveis', ferrAberto = true, inspMobile = false, forroAuto = false, periodo = 'dia', paredesModo = 'recorte';
 let ultimaAnalise = { alertas: [], circ: null };
@@ -464,12 +467,39 @@ function adicionar(catId, ponto, exato = false, extra = {}) {
     else if (c.parede && !c.teto) snapItem(plan, itens, it);
   }
   ajustarTeto(it);
+  const onde = apoiarNovo(it, p, exato);
   marcarNovo(it.uid);
   edit((proj) => proj.itens.push(it));
   select(it.uid);
   tocar(c.luz ? 'lampada' : 'montar');
   if (mobile()) { ferrAberto = false; atualizarLayout(); }
-  toast(`${it.nome} adicionado (${cm(it.w)} × ${cm(it.d)} cm).`);
+  toast(`${it.nome} adicionado (${cm(it.w)} × ${cm(it.d)} cm)${onde}.`);
+}
+// Objeto de bancada, mesa ou prateleira (altura padrão acima do piso no catálogo): vai para a superfície livre
+// mais próxima do ponto (tampo, nicho, bancada da construtora) em vez de ficar flutuando a 75 cm do chão.
+// Sem superfície por perto, assenta no piso. Móveis de piso, de parede e de teto não mudam.
+function apoiarNovo(it, p, exato) {
+  const c = catalogoPorId[it.tipo];
+  if (ehFixado(it) || !(c.elev > 0.02)) return '';
+  const itens = store.projeto.itens;
+  const nome = () => {
+    const d = apoioDe(plan, itens, it)?.donos[0]; if (!d) return '';
+    const o = d.startsWith('fix:') ? plan.fixos.find((f) => 'fix:' + f.id === d) : itens.find((i) => i.uid === d);
+    return o ? ` sobre ${o.nome.toLowerCase()}` : '';
+  };
+  const ok = () => superficieEm(plan, itens, it) != null && !colide(plan, it, itens);
+  const x0 = exato ? it.x : p[0], y0 = exato ? it.y : p[1];
+  for (let r = 0; r <= (exato ? 1.2 : 2.4); r += 0.1) {
+    const n = r === 0 ? 1 : Math.ceil(r * 24);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      it.x = Math.round((x0 + Math.cos(a) * r) * 100) / 100; it.y = Math.round((y0 + Math.sin(a) * r) * 100) / 100;
+      if (ok()) return nome();
+    }
+  }
+  if (!exato) encontrarLugar(it, p); else { it.x = x0; it.y = y0; }
+  it.elev = 0; // sem superfície por perto: assenta no piso
+  return '';
 }
 function soltarEm(cx, cy) {
   const dentro = (r) => r.width > 0 && cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
