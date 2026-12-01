@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mat, rbox, add, B, cyl, pernas, lampMat, disco } from './helpers3d.js';
 import { texTecido, texMadeira } from './textures.js';
 import { extra, adicionarPessoas } from './mobiliario.js';
+import { cozsala3d } from './cozsala3d.js';
 
 export { mat };
 
@@ -459,7 +460,8 @@ const builders = {
 };
 
 // Construtores novos (mobiliario.js) substituem os antigos de mesmo nome.
-const todos = { ...builders, ...extra };
+const todos = { ...builders, ...extra, ...cozsala3d };
+export const MODELOS_3D = new Set(Object.keys(todos));
 
 export function buildFurniture(it, catalogo) {
   const g = new THREE.Group();
