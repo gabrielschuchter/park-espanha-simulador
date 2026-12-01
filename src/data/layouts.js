@@ -5,5 +5,7 @@
 // tools/layouts-check.mjs confere tudo na planta: nada sobreposto, fora do lugar, no giro de porta ou fechando passagem.
 
 import { meioCasal } from './layouts/meio-casal.js';
+import { pontaCasal } from './layouts/ponta-casal.js';
+import { pcdCasal } from './layouts/pcd-casal.js';
 
-export const LAYOUTS = [meioCasal];
+export const LAYOUTS = [meioCasal, pontaCasal, pcdCasal];
