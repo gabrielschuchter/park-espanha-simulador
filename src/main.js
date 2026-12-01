@@ -6,15 +6,13 @@ import { ACAB_VAZIO, luzDe } from './data/acabamentos.js';
 import { preparePlan, pointInPoly, localToPlan, polyArea, aplicarFixos } from './geom.js';
 import {
   store, subscribe, notificar, edit, live, commit, undo, redo, select, selected, novoItem, uid, setReconciliador,
-  abrirProjeto, criarProjeto, renomear, exportarJSON, importarJSON, itensSugeridos, layoutsDe, salvarAgora, marcarNovo, uso, setUso, usoEfetivo, temAjuste, estadoDe, alternarUsoItem, seguirGeral, seguirGeralTodos, contarAjustes,
+  abrirProjeto, criarProjeto, renomear, exportarJSON, importarJSON, itensSugeridos, salvarAgora, marcarNovo, uso, setUso, usoEfetivo, temAjuste, estadoDe, alternarUsoItem, seguirGeral, seguirGeralTodos, contarAjustes,
 } from './store.js';
 import { analisar, circulacao, distancias, portaFrase } from './analysis.js';
 import { createPlan2D } from './plan2d.js';
 import { snapItem, colide, levarParaParede } from './snap.js';
 import { reconciliar, assentar, superficieEm, ehFixado, apoioDe } from './apoio.js';
 import { tetoY } from './tetoGeo.js';
-import { GRUPOS, modulosDe, moduloPorId } from './data/layouts.js';
-import { aplicarModulo, nomeDaZona } from './data/layouts/modulos.js';
 import * as Som from './audio.js';
 import { tocar, tocarPasso } from './audio.js';
 import { abrirCoresMarca } from './ui/cores.js';
@@ -1125,35 +1123,7 @@ function acao(a) {
     });
   }
   if (a === 'sugestao') confirmar('Recomeçar com a sugestão?', 'Os móveis atuais serão substituídos pelo layout sugerido. Você pode desfazer depois.', 'Recomeçar', () => { edit((p) => { p.itens = itensSugeridos(p.tipologia); ajustarItensTeto(p); }); select(null); });
-  if (a === 'presets') {
-    const tipId = store.projeto.tipologia, ls = layoutsDe(tipId);
-    const zonas = [...new Set(modulosDe(tipId).map((m) => m.zona))];
-    const optZ = zonas.map((z) => `<option value="${z}">${esc(nomeDaZona(plan, z))}</option>`).join('');
-    const grupos = GRUPOS.map((g) => ({ g, l: ls.filter((x) => x.grupo === g.id) })).filter((x) => x.l.length);
-    abrirDialogo(`<h2>Presets prontos</h2>
-      <h3>Apartamento inteiro</h3>
-      <p>Abre como um projeto novo, com móveis, acabamentos e luzes já montados. O projeto atual continua salvo na tela inicial.</p>
-      ${grupos.map(({ g, l }) => `<div class="presets-lista"><span class="rot">${esc(g.nome)}</span>${l.map((x) => `<button class="preset-btn" data-preset-abrir="${x.id}"><b>${esc(x.nome)}</b><small>${esc(x.resumo || x.desc)}</small></button>`).join('')}</div>`).join('') || '<p class="dica">Ainda não há presets para esta planta.</p>'}
-      <h3>Só um cômodo</h3>
-      <p>Troca os móveis e os acabamentos de um cômodo (ou da sala com a cozinha) e deixa o resto como está. Dá para desfazer.</p>
-      <label>Cômodo <select data-mod-zona>${optZ}</select></label>
-      <div class="presets-lista" data-mod-lista></div>
-      <div class="acoes-row"><button class="btn" data-dlg-fechar>Fechar</button></div>`);
-    const dlg = $('#dlg');
-    dlg.querySelectorAll('[data-preset-abrir]').forEach((b) => b.addEventListener('click', () => {
-      salvarAgora(); criarProjeto(tipId, { layout: b.dataset.presetAbrir }); dlg.close(); tocar('boasvindas'); abrirEditor(true);
-    }));
-    const lista = () => {
-      const z = dlg.querySelector('[data-mod-zona]').value;
-      dlg.querySelector('[data-mod-lista]').innerHTML = modulosDe(tipId, z).map((m) => `<button class="preset-btn" data-mod="${esc(m.id)}"><b>${esc(m.nome)}</b><small>${esc(m.resumo)}</small></button>`).join('');
-      dlg.querySelectorAll('[data-mod]').forEach((b) => b.addEventListener('click', () => {
-        const m = moduloPorId[b.dataset.mod];
-        edit((p) => { aplicarModulo(plan, p, m, { novoItem, alturaTeto: (it) => Math.round((tetoY(plan, p.acab, it.x, it.y) - it.h) * 1000) / 1000 }); ajustarItensTeto(p); }, 'acab');
-        select(null); dlg.close(); tocar('pintar'); toast(`Preset aplicado: ${m.nome}.`);
-      }));
-    };
-    dlg.querySelector('[data-mod-zona]').addEventListener('change', lista); lista();
-  }
+  if (a === 'presets') { view3d?.soltarCursor?.(); abrirEstilos({ modo: 'presets' }); return; }
   if (a === 'limpar') confirmar('Remover todos os móveis?', 'O apartamento ficará vazio. Você pode desfazer depois.', 'Remover', () => { edit((p) => { p.itens = []; }); select(null); tocar('excluir'); });
   if (a === 'original') confirmar('Restaurar os acabamentos originais?', 'Pisos, paredes, rodapés, forros e luzes voltam ao que a construtora entrega. Você pode desfazer depois.', 'Restaurar', () => { edit((p) => { p.acab = ACAB_VAZIO(); ajustarItensTeto(p); }, 'acab'); tocar('pintar'); });
   if (a === 'medidas') dialogoMedidas();
@@ -1173,7 +1143,7 @@ function acao(a) {
       <li><b>Luz:</b> clique no interruptor na parede (3D) ou no botão de lâmpada na planta. A luz de verdade aparece em “Noite”.</li>
       <li><b>Passeio 3D, Explorar:</b> é o modo de entrada. Você só caminha e olha; nada é selecionado, movido ou pintado por acidente (só o interruptor de luz responde). No computador, clique na vista para prender o cursor: o mouse olha, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> andam, <kbd>Shift</kbd> corre, <kbd>Esc</kbd> solta o cursor. No celular, o joystick anda e o arrasto olha. “Ir para…” leva a um cômodo.</li>
       <li><b>Passeio 3D, Editar:</b> alterne em <kbd>Tab</kbd> ou no botão Explorar/Editar na parte de baixo da tela. Em Editar, o clique edita (ou pinta, com uma ferramenta aberta) o que está na mira, <kbd>E</kbd> pega o móvel, <kbd>Q</kbd>/<kbd>E</kbd> giram e <kbd>R</kbd>/<kbd>F</kbd> sobem e descem. Ao voltar para Explorar, os painéis somem e a tela fica só com o apartamento.</li>
-      <li><b>Estilos:</b> o botão Estilos leva a vista para a maquete e mostra cada estilo aplicado ao vivo. Toque nos estilos embaixo (ou use as setas do teclado) para comparar, escolha apartamento inteiro ou um cômodo, e use “Caminhar dentro” para ver por dentro. “Usar este estilo” grava; “Cancelar” (ou <kbd>Esc</kbd>) volta ao que era.</li>
+      <li><b>Estilos e presets:</b> o botão Estilos leva a vista para a maquete e mostra o resultado aplicado ao vivo. A aba Estilos muda a decoração do que você já tem; a aba Presets troca o apartamento inteiro, ou só um cômodo, por um projeto pronto. Toque nos cartões embaixo (ou use as setas do teclado) para comparar, escolha apartamento inteiro ou um cômodo, e use “Caminhar dentro” para ver por dentro. “Usar” grava como uma edição só (dá para desfazer); “Cancelar” (ou <kbd>Esc</kbd>) volta ao que era. Depois de aplicar, tudo continua editável, e dá para pôr um estilo por cima de um preset.</li>
       <li><b>Obra:</b> em Construir, clique no piso para começar a parede e de novo para terminar (ela encaixa em pontas e paredes, em ângulos de 15° e em grade de 5 cm; <kbd>Shift</kbd> solta). Botão direito ou <kbd>Esc</kbd> encerra o desenho. Em Abrir vão, clique na parede. Em Editar, clique numa parede ou vão para mudar, demolir, fechar ou restaurar.</li>
 
       <li><b>Editar uma coisa só:</b> clique numa peça da construtora, porta, janela, parede, piso ou teto para abrir o cartão de edição dela. Peças podem ser arrastadas no 3D e na planta, giradas, ocultadas e voltar ao lugar original. Portas podem ser retiradas e recolocadas.</li>
