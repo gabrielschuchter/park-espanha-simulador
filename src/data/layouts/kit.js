@@ -16,3 +16,14 @@ export const O = (id, x0, c, p = {}) => [id, { x: r3(x0 + prof(id, p) / 2), y: c
 export const L = (id, x1, c, p = {}) => [id, { x: r3(x1 - prof(id, p) / 2), y: c, rot: 90, ...p }];
 // Peça solta no piso (ou apoiada em outra, com elev) pelo centro
 export const F = (id, x, y, p = {}) => [id, { x, y, rot: 0, ...p }];
+
+// Espelha um item de preset em torno de um eixo (para banheiros gêmeos): `eixoX` troca esquerda por direita,
+// `eixoY` troca cima por baixo. Os giros 90 e 270 trocam entre si no espelho horizontal; 0 e 180, no vertical.
+export function espelhar(itens, { eixoX, eixoY }) {
+  return itens.map(([id, p]) => {
+    const q = { ...p };
+    if (eixoX !== undefined) { q.x = r3(2 * eixoX - p.x); if (p.rot === 90) q.rot = 270; else if (p.rot === 270) q.rot = 90; }
+    if (eixoY !== undefined) { q.y = r3(2 * eixoY - p.y); if (p.rot === 0) q.rot = 180; else if (p.rot === 180) q.rot = 0; }
+    return [id, q];
+  });
+}
