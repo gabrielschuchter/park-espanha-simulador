@@ -8,14 +8,8 @@ const erros = [];
 const err = (id, msg) => erros.push(`${id}: ${msg}`);
 const ler = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-// modelos 3D conhecidos: chaves dos construtores (furniture3d `builders`, mobiliario `extra`, casa3d `extraCasa`)
-const f3d = ler('../src/three/furniture3d.js'), mob = ler('../src/three/mobiliario.js'), casa = ler('../src/three/casa3d.js');
-const modelos = new Set();
-for (const m of f3d.matchAll(/^ {2}([a-zA-Z0-9]+)\(g\b/gm)) modelos.add(m[1]);
-const blocoExtra = mob.slice(mob.indexOf('export const extra'));
-for (const m of blocoExtra.matchAll(/\b([a-zA-Z0-9]+)\b(?=[,(])/g)) modelos.add(m[1]);
-const blocoCasa = casa.slice(casa.indexOf('export const extraCasa'));
-for (const m of blocoCasa.matchAll(/\b([a-zA-Z0-9]+)\b(?=,)/g)) modelos.add(m[1]);
+// modelos 3D conhecidos: o mesmo conjunto que buildFurniture usa (todos os construtores registrados)
+const { MODELOS_3D: modelos } = await import('../src/three/furniture3d.js');
 // símbolos 2D conhecidos: os `case` de simboloItem em plan2d.js
 const p2d = ler('../src/plan2d.js');
 const simbolos = new Set([...p2d.slice(p2d.indexOf('export function simboloItem'), p2d.indexOf('export function createPlan2D')).matchAll(/case '([a-zA-Z0-9]+)'/g)].map((m) => m[1]));

@@ -6,7 +6,7 @@ import os, sys
 from playwright.sync_api import sync_playwright
 URL = 'file://' + os.path.abspath('dist/index.html'); OUT = 'tools/shots-casa'; os.makedirs(OUT, exist_ok=True)
 AMOSTRA = ['camabauking', 'camagavcasal', 'camaparedecasal', 'cabnichoscasal', 'criadosuspnicho', 'closet3', 'split12',
-           'venttorre', 'aparadortoca', 'casinhap', 'fontepet', 'espelholed', 'varalteto', 'cubos2x4', 'sapateiraslim', 'pegboard']
+           'venttorre', 'aparadortoca', 'casinhap', 'fontepet', 'espelholed', 'varalteto', 'cubos2x4', 'sapateiraslim', 'pegboardorg']
 falhas = []
 with sync_playwright() as p:
     exe = os.environ.get('PW_CHROMIUM') or ('/opt/pw-browsers/chromium' if os.path.isfile('/opt/pw-browsers/chromium') else None)
