@@ -10,6 +10,8 @@ import { CATALOGO_CASA, CATEGORIAS_CASA } from './catalogo-casa.js';
 
 import { CATALOGO_ESCRITORIO, CATEGORIAS_ESCRITORIO } from './catalogo-escritorio.js';
 
+import { CATALOGO_LAR, CATEGORIAS_LAR } from './catalogo-lar.js';
+
 export const CORES = {
   tecido: [
     ['#6f6a64', 'Grafite'], ['#c9bfae', 'Linho'], ['#7d8461', 'Oliva'],
@@ -39,6 +41,9 @@ export const CATEGORIAS = [
 ];
 // categorias extras entram logo depois da categoria indicada em `depoisDe`
 for (const k of CATEGORIAS_COZSALA) CATEGORIAS.splice(CATEGORIAS.findIndex((c) => c.id === k.depoisDe) + 1, 0, { id: k.id, nome: k.nome });
+
+// categorias do catálogo "lar" entram logo depois da categoria indicada em `depoisDe`
+for (const k of CATEGORIAS_LAR) CATEGORIAS.splice(CATEGORIAS.findIndex((c) => c.id === k.depoisDe) + 1, 0, { id: k.id, nome: k.nome });
 
 const I = (id, cat, nome, w, d, h, modelo, extra = {}) => ({ id, cat, nome, w, d, h, modelo, elev: 0, ...extra });
 
@@ -223,6 +228,8 @@ export const CATALOGO = [
 ];
 // ampliação de cozinha, sala e jantar (arquivo próprio); "Meus móveis" continua por último
 CATALOGO.splice(CATALOGO.findIndex((c) => c.cat === 'meu'), 0, ...ITENS_COZSALA);
+// ampliação de eletros, mesas, cadeiras, luminárias, lazer e bebê (arquivo próprio); "Meus móveis" continua por último
+CATALOGO.splice(CATALOGO.findIndex((c) => c.cat === 'meu'), 0, ...CATALOGO_LAR);
 
 // Catálogo ampliado (quarto, climatização, pet, banheiro, serviço, organização): src/data/catalogo-casa.js
 for (const c of CATEGORIAS_CASA) CATEGORIAS.splice(CATEGORIAS.findIndex((x) => x.id === c.antes), 0, { id: c.id, nome: c.nome });

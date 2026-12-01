@@ -7,6 +7,7 @@ import { snapItem as snapShared } from './snap.js';
 import { pisoDe } from './data/acabamentos.js';
 import { ALIAS_2D, SIMBOLOS_COZSALA } from './simbolos-cozsala.js';
 import { simboloEscritorio } from './three/escritorio3d.js';
+import { simboloLar } from './three/lar3d.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 // rótulos como na planta oficial
@@ -23,6 +24,8 @@ export function simboloItem(it) {
   const Ln = (x1, y1, x2, y2, cls = 'mv-line') => `<line x1="${f2(x1)}" y1="${f2(y1)}" x2="${f2(x2)}" y2="${f2(y2)}" class="${cls}" />`;
   const C = (cx, cy, r, cls = 'mv-body') => `<circle cx="${f2(cx)}" cy="${f2(cy)}" r="${f2(r)}" class="${cls}" />`;
   if (SIMBOLOS_COZSALA[c.modelo]) return SIMBOLOS_COZSALA[c.modelo](it, c, { R, Ln, C, hw, hd, f2 });
+  const lar = simboloLar(c, it, { R, Ln, C, f2 });
+  if (lar) return lar;
   // `simb`: o item usa o símbolo de outro modelo (catálogo ampliado em src/data/catalogo-casa.js)
   switch (c.simb || ALIAS_2D[c.modelo] || c.modelo) {
     case 'sofa': case 'poltrona': {
