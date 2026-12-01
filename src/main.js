@@ -22,12 +22,13 @@ import {
   iniciarFerramentas, redesenharFerramentas, desenharLuz, aplicar, alternarLuzComodo, trocarFerramenta, ajustarItensTeto, escopoAtual, montarCartaoSuperficie } from './ui/ferramentas.js';
 import { exportarPlantaPng, exportarPlantaSvg, exportarCsv, exportarFoto, itensPorComodo } from './ui/exportar.js';
 import { abrirTour, tourVisto } from './ui/tour.js';
-import { iniciarPecas, renderPecas, selecionarPeca, montarCartaoPeca, montarCartaoAbertura } from './ui/pecas.js';
+import { iniciarPecas, renderPecas, selecionarPeca, montarCartaoPeca, montarCartaoAbertura, montarCartaoFechamento } from './ui/pecas.js';
 import { DICAS } from './data/dicas.js';
 import { aplicarObra, assinaturaObra } from './obra.js';
 import { iniciarObra, eventoObra, entrarObra, sairObra, atualizarObra } from './ui/obra.js';
 import { iniciarEstilos, abrir as abrirEstilos, fechar as fecharEstilos, fecharPrev, aplicarTema } from './ui/estilos.js';
 import { TEMAS } from './data/estilos.js';
+import { vaosFechamento, fechDe, TIPOS_FECH, POSICOES } from './data/fechamento.js';
 
 let plan = null, plan2d = null, view3d = null, view3dLoading = null;
 let cartaoAtual = null;
@@ -556,6 +557,11 @@ function aoMirar(info) {
     tip.textContent = teclado ? `${info.nome} · clique edita · E move` : info.nome;
     ac.innerHTML = bt('pegar', 'Mover') + bt('editar', 'Editar', true); ac.hidden = false; return;
   }
+  if (info.kind === 'fechamento') {
+    const v = vaoFech(info.id), o = v && fechDe(store.projeto.fix, v.wallId, v.largura), abre = o && TIPOS_FECH[o.tipo].abre;
+    tip.textContent = teclado ? `${info.nome} · clique edita${abre ? ' · F abre e fecha' : ''}` : info.nome;
+    ac.innerHTML = (abre ? bt('fech', o.posicao === 'fechado' ? 'Abrir' : 'Fechar') : '') + bt('editar', o?.tipo === 'aberto' ? 'Fechar a varanda' : 'Editar', true); ac.hidden = false; return;
+  }
   if (info.kind === 'abertura') {
     tip.textContent = teclado ? `${info.nome} · clique edita` : info.nome;
     ac.innerHTML = bt('editar', 'Editar', true); ac.hidden = false; return;
@@ -570,6 +576,7 @@ function aoMirar(info) {
     + bt('editar', 'Editar', true);
   ac.hidden = false;
 }
+const vaoFech = (id) => (plan ? vaosFechamento(plan).find((v) => v.id === id) : null);
 // abre a ferramenta sem alternar (setTool fecha o painel se a ferramenta já estiver ativa)
 function abrirTool(t) {
   if (tool === t) { ferrAberto = true; inspMobile = false; if (t === 'fixos') renderPecas(); atualizarLayout(); tocar('abrir'); }
@@ -608,6 +615,11 @@ function renderCartao() {
     const f = plan.fixos.find((x) => x.id === a.id); if (!f) { fecharCartao(true); return; }
     tit = f.nome; sub = [nomeComodo(f.x, f.y), f.movido ? 'fora da posição original' : '', f.oculto ? 'oculta' : ''].filter(Boolean).join(' · ');
     corpo.onclick = null; montarCartaoPeca(corpo, a.id);
+  } else if (a.kind === 'fechamento') {
+    const v = vaoFech(a.id); if (!v) { fecharCartao(true); return; }
+    const o = fechDe(store.projeto.fix, v.wallId, v.largura);
+    tit = 'Fechamento da varanda'; sub = `${TIPOS_FECH[o.tipo].nome}${TIPOS_FECH[o.tipo].abre ? ' · ' + POSICOES.find((p) => p[0] === o.posicao)[1].toLowerCase() : ''}`;
+    corpo.onclick = null; montarCartaoFechamento(corpo, a.id);
   } else if (a.kind === 'abertura') {
     const o = plan.openings.find((x) => x.id === a.id); if (!o) { fecharCartao(true); return; }
     const porta = o.porta;
@@ -633,6 +645,12 @@ function acaoMira(acao, uid, info) {
   info = info || view3d?.miraInfo();
   if (acao === 'editar') { editarAlvo(info || (uid ? { kind: 'item', uid } : null)); return; }
   if (acao === 'luz' && info?.room) { alternarLuzComodo(info.room); aoMirar(view3d?.miraInfo()); return; }
+  if (acao === 'fech' && info?.kind === 'fechamento') {
+    const v = vaoFech(info.id); if (!v) return;
+    const o = fechDe(store.projeto.fix, v.wallId, v.largura); if (!TIPOS_FECH[o.tipo].abre) return;
+    setFixo(info.id, { posicao: o.posicao === 'fechado' ? 'aberto' : 'fechado' }); tocar(o.posicao === 'fechado' ? 'abrir' : 'fechar');
+    aoMirar(view3d?.miraInfo()); return;
+  }
   if (acao === 'aplicar' && info?.kind === 'superficie') { aplicar(info.tipo, info.room, info.edge, true); return; }
   if (acao === 'pegar' && info?.kind === 'fixo') { fecharCartao(true); view3d?.carregarFixo(info.id); tocar('pegar'); return; }
   const it = store.projeto.itens.find((i) => i.uid === (uid || info?.uid)); if (!it || !view3d) return;
